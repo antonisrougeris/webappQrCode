@@ -8,12 +8,19 @@ const vapid = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || "").trim();
 // FCM stores tokens per Firebase appId. Separate app ID prevents the admin
 // worker and customer worker from replacing one another's subscriptions.
 const appId = String(import.meta.env.VITE_FIREBASE_CUSTOMER_APP_ID || "").trim();
-type Device = { uid: string; token: string };
+type Device = { uid: string; token: string; standalone?: boolean };
 let listening = false;
 export const isInstalled = () => matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const requiresInstalledAppForAlerts = () => isAppleMobile() || /Android/i.test(navigator.userAgent);
+export const canEnableCustomerAlerts = () => !requiresInstalledAppForAlerts() || isInstalled();
+function installedAppRequired(): Error {
+  return new Error(document.documentElement.lang === "el"
+    ? "Άνοιξε το SKANARE από την αρχική οθόνη για να ενεργοποιήσεις ειδοποιήσεις."
+    : "Open SKANARE from your home screen to enable alerts.");
+}
 export const liveConfigured = () => Boolean(vapid && appId && appId !== getApp().options.appId);
 function app() {
   if (!liveConfigured()) throw new Error("SKANARE LIVE is not configured yet.");
@@ -36,6 +43,11 @@ async function registration() {
   await navigator.serviceWorker.register("/customer-messaging-sw.js?" + query, { scope: "/" });
   return navigator.serviceWorker.ready;
 }
+// Prepare the worker for the install prompt, without asking permission or creating a token.
+export async function prepareCustomerInstall() {
+  if (!liveConfigured() || !("serviceWorker" in navigator)) return;
+  await registration();
+}
 export async function initCustomerForeground() {
   if (listening || !saved() || !liveConfigured() || !(await isSupported())) return;
   listening = true;
@@ -44,9 +56,9 @@ export async function initCustomerForeground() {
     const reg = await navigator.serviceWorker.getRegistration("/");
     if (!reg) return;
     await reg.showNotification(data.title || "SKANARE LIVE", {
-      body: data.body, icon: "/live-icon-192.png", badge: "/live-badge.png",
+      body: data.body, icon: "/live-brand-icon-192.png", badge: "/live-brand-badge.png",
       tag: data.tag, data: { url: data.url },
-      ...({ image: "/live-banner.png" } as NotificationOptions),
+      ...({ image: "/live-brand-banner.png" } as NotificationOptions),
     }).catch(() => undefined);
   });
 }
@@ -54,7 +66,7 @@ export async function enableCustomerPush() {
   const uid = firebaseAuth.currentUser?.uid;
   if (!uid) throw new Error("Sign in first.");
   if (!liveConfigured()) throw new Error("SKANARE LIVE is not configured yet.");
-  if (isAppleMobile() && !isInstalled()) throw new Error("Add SKANARE to your Home Screen first.");
+  if (!canEnableCustomerAlerts()) throw installedAppRequired();
   if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("Push is unavailable on this device.");
   // Permission must be requested directly from the click, before asynchronous work.
   const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
@@ -64,9 +76,13 @@ export async function enableCustomerPush() {
   const messaging = getMessaging(app());
   const token = await getToken(messaging, { vapidKey: vapid, serviceWorkerRegistration: reg });
   if (!token || firebaseAuth.currentUser?.uid !== uid) throw new Error("Please sign in again.");
+  const previous = saved();
   try {
     await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
-    localStorage.setItem(KEY, JSON.stringify({ uid, token }));
+    localStorage.setItem(KEY, JSON.stringify({ uid, token, standalone: isInstalled() }));
+    if (previous?.uid === uid && previous.token !== token) {
+      await request("subscription", "DELETE", previous.token).catch(() => undefined);
+    }
   } catch (err) {
     await deleteToken(messaging).catch(() => undefined);
     throw err;
@@ -74,7 +90,10 @@ export async function enableCustomerPush() {
   await initCustomerForeground();
 }
 export async function customerPushEnabled() {
+  if (!canEnableCustomerAlerts()) return false;
   const device = saved();
+  // Require explicit app activation for legacy mobile browser registrations.
+  if (requiresInstalledAppForAlerts() && device?.standalone !== true) return false;
   if (!device || device.uid !== firebaseAuth.currentUser?.uid || !liveConfigured() ||
       !("Notification" in window) || Notification.permission !== "granted") return false;
   if (!(await isSupported())) return false;
@@ -84,7 +103,7 @@ export async function customerPushEnabled() {
   if (token !== device.token) {
     await request("subscription", "DELETE", device.token);
     await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
-    localStorage.setItem(KEY, JSON.stringify({ uid: device.uid, token }));
+    localStorage.setItem(KEY, JSON.stringify({ uid: device.uid, token, standalone: isInstalled() }));
   }
   return (await request<{ enabled: boolean }>("status", "POST", token)).enabled;
 }
@@ -111,6 +130,7 @@ export async function disableCustomerPush() {
   if (!revoked) throw new Error("Could not disable scan alerts on this device.");
 }
 export async function testCustomerPush() {
+  if (!canEnableCustomerAlerts()) throw installedAppRequired();
   const device = saved();
   if (!device || device.uid !== firebaseAuth.currentUser?.uid) throw new Error("Enable alerts first.");
   await request("test", "POST", device.token);
