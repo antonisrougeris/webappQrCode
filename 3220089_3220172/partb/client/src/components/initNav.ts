@@ -1,6 +1,7 @@
 /* 3220089_3220172 2025 */
 
 import { signOut } from "firebase/auth";
+import { disableCustomerPush } from "../services/customerPush";
 import { firebaseAuth } from "../services/firebase";
 import { transferCartToGuest } from "../services/cart";
 import {
@@ -141,6 +142,7 @@ ${t("account.signOut", "Sign out")}
 
       try {
         await transferCartToGuest();
+        await disableCustomerPush();
         await signOut(firebaseAuth);
 
         window.location.href =

@@ -140,3 +140,10 @@ exports.redirectQr = onRequest(
     }
   }
 );
+
+
+const { onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { notifyScan } = require("./scan-notifications");
+exports.notifyQrScan = onDocumentUpdated({
+  document: "qrCodes/{qrId}", region: "europe-west1", timeoutSeconds: 60,
+}, event => notifyScan(event, db, admin.messaging()));

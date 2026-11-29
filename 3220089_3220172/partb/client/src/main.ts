@@ -15,6 +15,7 @@ import { apiRequest } from "./services/api";
 import { getMyReviewedProductIds } from "./services/reviews";
 import { getMyQrCodes, type QrCode } from "./services/qr";
 import { enhanceQrDestinationEditors } from "./components/qrDestinationEditor";
+import { enhanceLiveScanCards } from "./components/liveScanCards";
 
 
 import QRCode from "qrcode";
@@ -167,6 +168,7 @@ async function renderQrDashboard(grid: HTMLElement, qrCodes: QrCode[]): Promise<
 
   grid.innerHTML = htmlBlocks.join("");
   enhanceQrDestinationEditors(grid, qrCodes);
+  enhanceLiveScanCards(grid, qrCodes);
 
 
 
