@@ -1,0 +1,122 @@
+import { getApp, getApps, initializeApp } from "firebase/app";
+import { deleteToken, getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import { firebaseAuth } from "./firebase";
+import { apiRequest } from "./api";
+
+const KEY = "skanare-live-device";
+const vapid = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || "").trim();
+// FCM stores tokens per Firebase appId. Separate app ID prevents the admin
+// worker and customer worker from replacing one another's subscriptions.
+const appId = String(import.meta.env.VITE_FIREBASE_CUSTOMER_APP_ID || "").trim();
+type Device = { uid: string; token: string };
+let listening = false;
+export const isInstalled = () => matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const liveConfigured = () => Boolean(vapid && appId && appId !== getApp().options.appId);
+function app() {
+  if (!liveConfigured()) throw new Error("SKANARE LIVE is not configured yet.");
+  return getApps().find(a => a.name === "skanare-live") ||
+    initializeApp({ ...getApp().options, appId }, "skanare-live");
+}
+function saved(): Device | null {
+  try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
+}
+function path(action: string) { return "/qr-codes/push/" + action; }
+function request<T>(action: string, method: string, token: string, extra = {}) {
+  return apiRequest<T>(path(action), { method, body: JSON.stringify({ token, ...extra }) });
+}
+async function registration() {
+  const c = app().options;
+  const query = new URLSearchParams({
+    apiKey: c.apiKey || "", authDomain: c.authDomain || "", projectId: c.projectId || "",
+    messagingSenderId: c.messagingSenderId || "", appId: c.appId || "",
+  });
+  await navigator.serviceWorker.register("/customer-messaging-sw.js?" + query, { scope: "/" });
+  return navigator.serviceWorker.ready;
+}
+export async function initCustomerForeground() {
+  if (listening || !saved() || !liveConfigured() || !(await isSupported())) return;
+  listening = true;
+  onMessage(getMessaging(app()), async ({ data }) => {
+    if (data?.kind !== "skanare-live" || Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    if (!reg) return;
+    await reg.showNotification(data.title || "SKANARE LIVE", {
+      body: data.body, icon: "/live-icon-192.png", badge: "/live-badge.png",
+      tag: data.tag, data: { url: data.url },
+      ...({ image: "/live-banner.png" } as NotificationOptions),
+    }).catch(() => undefined);
+  });
+}
+export async function enableCustomerPush() {
+  const uid = firebaseAuth.currentUser?.uid;
+  if (!uid) throw new Error("Sign in first.");
+  if (!liveConfigured()) throw new Error("SKANARE LIVE is not configured yet.");
+  if (isAppleMobile() && !isInstalled()) throw new Error("Add SKANARE to your Home Screen first.");
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("Push is unavailable on this device.");
+  // Permission must be requested directly from the click, before asynchronous work.
+  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notification permission was not granted.");
+  if (!(await isSupported())) throw new Error("Push is unavailable on this device.");
+  const reg = await registration();
+  const messaging = getMessaging(app());
+  const token = await getToken(messaging, { vapidKey: vapid, serviceWorkerRegistration: reg });
+  if (!token || firebaseAuth.currentUser?.uid !== uid) throw new Error("Please sign in again.");
+  try {
+    await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
+    localStorage.setItem(KEY, JSON.stringify({ uid, token }));
+  } catch (err) {
+    await deleteToken(messaging).catch(() => undefined);
+    throw err;
+  }
+  await initCustomerForeground();
+}
+export async function customerPushEnabled() {
+  const device = saved();
+  if (!device || device.uid !== firebaseAuth.currentUser?.uid || !liveConfigured() ||
+      !("Notification" in window) || Notification.permission !== "granted") return false;
+  if (!(await isSupported())) return false;
+  const reg = await registration();
+  const token = await getToken(getMessaging(app()), { vapidKey: vapid, serviceWorkerRegistration: reg });
+  if (!token) return false;
+  if (token !== device.token) {
+    await request("subscription", "DELETE", device.token);
+    await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
+    localStorage.setItem(KEY, JSON.stringify({ uid: device.uid, token }));
+  }
+  return (await request<{ enabled: boolean }>("status", "POST", token)).enabled;
+}
+export async function disableCustomerPush() {
+  const device = saved();
+  if (!device) return;
+  // Revoke on the server before signing out, so the next account cannot receive old alerts.
+  let revoked = false;
+  try {
+    if (device.uid === firebaseAuth.currentUser?.uid) {
+      await request("subscription", "DELETE", device.token);
+      revoked = true;
+    }
+  } finally {
+    try {
+      if (liveConfigured() && await isSupported()) {
+        await deleteToken(getMessaging(app()));
+        revoked = true;
+      }
+    } finally {
+      if (revoked) localStorage.removeItem(KEY);
+    }
+  }
+  if (!revoked) throw new Error("Could not disable scan alerts on this device.");
+}
+export async function testCustomerPush() {
+  const device = saved();
+  if (!device || device.uid !== firebaseAuth.currentUser?.uid) throw new Error("Enable alerts first.");
+  await request("test", "POST", device.token);
+}
+export async function setScanAlerts(id: string, enabled: boolean) {
+  await apiRequest("/qr-codes/" + encodeURIComponent(id) + "/notifications", {
+    method: "PATCH", body: JSON.stringify({ enabled }),
+  });
+}

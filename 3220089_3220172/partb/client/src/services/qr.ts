@@ -10,6 +10,7 @@ export interface QrCode {
   destinationType?: "link" | "photo";
   photo?: { storagePath: string; contentType: string; sizeBytes: number; updatedAt: string };
   scans?: number;
+  notificationsEnabled?: boolean;
   createdAt?: string;
 }
 

@@ -22,6 +22,7 @@ import {
 
 import QRCode from "qrcode";
 import { enhanceQrDestinationEditors } from "../../components/qrDestinationEditor";
+import { enhanceLiveScanCards } from "../../components/liveScanCards";
 
 
 /* =========================================================
@@ -319,6 +320,7 @@ async function renderQrCodes(
     cards.join("");
 
   enhanceQrDestinationEditors(grid, qrCodes);
+  enhanceLiveScanCards(grid, qrCodes);
 
 
 
