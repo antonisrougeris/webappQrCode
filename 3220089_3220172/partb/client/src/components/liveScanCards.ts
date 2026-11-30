@@ -1,6 +1,6 @@
 import type { QrCode } from "../services/qr";
 import { locale } from "../i18n/locale";
-import { isInstalled, isAppleMobile, canEnableCustomerAlerts, prepareCustomerInstall, liveConfigured, enableCustomerPush, disableCustomerPush,
+import { isInstalled, isAppleMobile, requiresInstalledAppForAlerts, observeAppDisplayMode, canEnableCustomerAlerts, prepareCustomerInstall, liveConfigured, enableCustomerPush, disableCustomerPush,
   customerPushEnabled, testCustomerPush, setScanAlerts } from "../services/customerPush";
 import "./liveScanCards.css";
 
@@ -27,6 +27,10 @@ window.addEventListener("beforeinstallprompt", e => {
   refreshInstallPanel?.();
 });
 if (isInstalled()) rememberInstall();
+observeAppDisplayMode(() => {
+  if (isInstalled() && !installedThisVisit) rememberInstall();
+  else refreshInstallPanel?.();
+});
 
 export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
   refreshInstallPanel = undefined;
@@ -47,33 +51,33 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       <button type="button" data-live-test hidden>${tr("Send test", "Δοκιμή ειδοποίησης")}</button>
     </div>
     <p data-live-continue hidden><span aria-hidden="true">↗</span> <strong>${tr("Continue in the SKANARE app", "Συνέχισε στην εφαρμογή SKANARE")}</strong></p>
-    <p data-live-status role="status" aria-live="polite"></p>
-    <details data-live-install-help hidden><summary>${tr("How to install", "Πώς να κάνω εγκατάσταση")}</summary><p data-live-help-text></p></details>`;
+    <p data-live-status role="status" aria-live="polite"></p>`;
   grid.before(panel);
   const install = panel.querySelector<HTMLButtonElement>("[data-live-install]")!;
   const enable = panel.querySelector<HTMLButtonElement>("[data-live-enable]")!;
   const test = panel.querySelector<HTMLButtonElement>("[data-live-test]")!;
   const status = panel.querySelector<HTMLElement>("[data-live-status]")!;
-  const help = panel.querySelector<HTMLDetailsElement>("[data-live-install-help]")!;
-  const helpText = panel.querySelector<HTMLElement>("[data-live-help-text]")!;
   const actions = panel.querySelector<HTMLElement>(".live-scan-panel__actions")!;
   const title = panel.querySelector<HTMLElement>("[data-live-title]")!;
   const description = panel.querySelector<HTMLElement>("[data-live-description]")!;
   const check = panel.querySelector<HTMLElement>("[data-live-check]")!;
   const continueInApp = panel.querySelector<HTMLElement>("[data-live-continue]")!;
-  const helpSummary = help.querySelector("summary")!;
   const toggles: HTMLInputElement[] = [];
   const pending = new Set<HTMLInputElement>();
   let active = false;
   let busy = true;
   let installing = false;
+  let appContext: boolean | undefined;
+  let contextVersion = 0;
   function paintCopy(appRequired: boolean) {
     const installed = appRequired && installedThisVisit;
     check.hidden = !installed && !(active && !appRequired);
     continueInApp.hidden = !installed;
     if (installed) {
       title.textContent = tr("You're one step away!", "Ένα βήμα ακόμα!");
-      description.textContent = tr("Open the SKANARE app from your home screen and activate your notifications. Your next connection could be just one scan away.", "Άνοιξε την εφαρμογή SKANARE από την αρχική οθόνη του κινητού σου και ενεργοποίησε τις ειδοποιήσεις. Η επόμενη γνωριμία σου μπορεί να απέχει μόλις ένα scan.");
+      description.textContent = requiresInstalledAppForAlerts()
+        ? tr("Open the SKANARE app from your home screen and activate your notifications. Your next connection could be just one scan away.", "Άνοιξε την εφαρμογή SKANARE από την αρχική οθόνη του κινητού σου και ενεργοποίησε τις ειδοποιήσεις. Η επόμενη γνωριμία σου μπορεί να απέχει μόλις ένα scan.")
+        : tr("Open the SKANARE app and activate your notifications. Your next connection could be just one scan away.", "Άνοιξε την εφαρμογή SKANARE και ενεργοποίησε τις ειδοποιήσεις. Η επόμενη γνωριμία σου μπορεί να απέχει μόλις ένα scan.");
     } else if (appRequired) {
       title.textContent = tr("Caught someone's attention? 👀", "Τράβηξες την προσοχή κάποιου; 👀");
       description.textContent = tr("Don't miss your next connection. Get the SKANARE app and receive instant notifications when someone scans your QR.", "Μη χάσεις την επόμενη γνωριμία σου. Κατέβασε το SKANARE και λάβε ειδοποίηση μόλις κάποιος σκανάρει το QR σου.");
@@ -82,45 +86,64 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       description.textContent = tr("Choose which QR codes you want to receive notifications for. Your next connection awaits.", "Επίλεξε για ποια QR θέλεις να λαμβάνεις ειδοποιήσεις. Η επόμενη γνωριμία σε περιμένει.");
     } else {
       title.textContent = tr("Ready to get noticed? 👀", "Έτοιμος να τραβήξεις τα βλέμματα; 👀");
-      description.textContent = tr("Turn on notifications and know when someone scans your QR, even when your phone is locked.", "Ενεργοποίησε τις ειδοποιήσεις και μάθε πότε κάποιος σκανάρει το QR σου, ακόμα και με κλειδωμένο κινητό.");
+      description.textContent = tr("Turn on notifications and know when someone scans your QR.", "Ενεργοποίησε τις ειδοποιήσεις και μάθε πότε κάποιος σκανάρει το QR σου.");
     }
   }
+  // Safari and some browsers cannot provide a programmatic install prompt.
+  // Show only the essential instruction, and only after the user clicks Get the app.
   const manualInstall = () => isAppleMobile()
-    ? tr("Safari: Share → Add to Home Screen. Then open SKANARE from your home screen.", "Safari: Κοινοποίηση → Προσθήκη στην αρχική οθόνη. Μετά άνοιξε το SKANARE από εκεί.")
-    : tr("Browser menu: Install app / Add to Home screen. Then open SKANARE from your home screen or apps menu.", "Μενού browser: Εγκατάσταση εφαρμογής / Προσθήκη στην αρχική οθόνη. Μετά άνοιξε το SKANARE από την αρχική οθόνη ή τις εφαρμογές.");
+    ? tr("Tap Share, then Add to Home Screen.", "Πάτησε Κοινοποίηση και μετά Προσθήκη στην αρχική οθόνη.")
+    : tr("Choose Install app in your browser’s menu.", "Επίλεξε Εγκατάσταση εφαρμογής στο μενού του browser.");
   function paint() {
     const appRequired = !canEnableCustomerAlerts();
     const configured = liveConfigured();
     paintCopy(appRequired);
-    install.hidden = !appRequired || installedThisVisit || !installPrompt || !configured;
+    install.hidden = !appRequired || installedThisVisit || !configured;
     install.disabled = installing;
     enable.hidden = appRequired;
     enable.disabled = busy || !configured || appRequired;
     enable.textContent = active ? tr("Disable on this device", "Απενεργοποίηση στη συσκευή") : tr("Enable notifications", "Ενεργοποίηση ειδοποιήσεων");
     test.hidden = appRequired || !active; test.disabled = busy || appRequired;
     actions.hidden = install.hidden && enable.hidden && test.hidden;
-    help.hidden = !appRequired || !configured;
-    helpSummary.textContent = !installedThisVisit && !installPrompt
-      ? tr("Get the app", "Κατέβασε την εφαρμογή")
-      : tr("How to install", "Πώς να κάνω εγκατάσταση");
-    help.classList.toggle("live-install-manual", !installedThisVisit && !installPrompt);
-    helpText.textContent = manualInstall();
     panel.classList.toggle("is-device-active", active && !appRequired);
     for (const toggle of toggles) {
       toggle.disabled = pending.has(toggle) || busy || appRequired || !active || !configured;
     }
   }
-  function paintInstallState() {
+  function reconcileAppContext() {
     if (!panel.isConnected) return;
-    if (!liveConfigured()) status.textContent = tr("Scan alerts are not available yet.", "Οι ειδοποιήσεις δεν είναι ακόμη διαθέσιμες.");
-    else if (!canEnableCustomerAlerts()) {
-      status.textContent = installedThisVisit ? "" : tr("Already installed? Open SKANARE from your home screen.", "Το έχεις ήδη εγκαταστήσει; Άνοιξε το SKANARE από την αρχική οθόνη.");
+    const inApp = canEnableCustomerAlerts();
+    // Focus, display-mode and appinstalled may arrive together. Only check
+    // notification registration once per actual browser/app transition.
+    if (appContext === inApp) {
+      if (!inApp && installedThisVisit) status.textContent = "";
+      paint();
+      return;
     }
+    appContext = inApp;
+    const version = ++contextVersion;
+    active = false;
+    busy = inApp && liveConfigured();
+    status.textContent = !liveConfigured()
+      ? tr("Scan alerts are not available yet.", "Οι ειδοποιήσεις δεν είναι ακόμη διαθέσιμες.")
+      : "";
     paint();
+    if (!busy) return;
+    void customerPushEnabled().then(value => {
+      if (version !== contextVersion || !panel.isConnected) return;
+      active = value;
+    }).catch(() => {
+      if (version !== contextVersion || !panel.isConnected) return;
+      status.textContent = tr("Could not verify device. Enable notifications again.", "Δεν ήταν δυνατός ο έλεγχος συσκευής. Ενεργοποίησε ξανά.");
+    }).finally(() => {
+      if (version !== contextVersion || !panel.isConnected) return;
+      busy = false; paint();
+    });
   }
-  refreshInstallPanel = paintInstallState;
+  refreshInstallPanel = reconcileAppContext;
   install.onclick = async () => {
-    if (!installPrompt || installedThisVisit || installing) return;
+    if (canEnableCustomerAlerts() || installedThisVisit || installing) return;
+    if (!installPrompt) { status.textContent = manualInstall(); return; }
     const prompt = installPrompt;
     installing = true; paint();
     try {
@@ -129,13 +152,11 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       if (choice.outcome === "accepted") rememberInstall();
       else {
         installPrompt = undefined;
-        status.textContent = tr("Installation cancelled. You can install from your browser menu.", "Η εγκατάσταση ακυρώθηκε. Μπορείς να την κάνεις από το μενού του browser.");
-        help.open = true;
+        status.textContent = "";
       }
     } catch {
       installPrompt = undefined;
       status.textContent = manualInstall();
-      help.open = true;
     } finally { installing = false; paint(); }
   };
   enable.onclick = async () => {
@@ -186,15 +207,7 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       finally { pending.delete(toggle); sync(); paint(); }
     };
   }
-  paintInstallState();
-  // No permissions or FCM token registration during browser onboarding.
-  // This only updates the service worker and prepares installation.
+  reconcileAppContext();
+  // Prepare the worker without requesting notification permission.
   void prepareCustomerInstall().catch(() => undefined);
-  if (canEnableCustomerAlerts() && liveConfigured()) {
-    status.textContent = tr("Checking notification settings…", "Έλεγχος ρυθμίσεων ειδοποιήσεων…");
-    void customerPushEnabled().then(value => {
-      active = value;
-      status.textContent = "";
-    }).catch(() => { status.textContent = tr("Could not verify device. Enable notifications again.", "Δεν ήταν δυνατός ο έλεγχος συσκευής. Ενεργοποίησε ξανά."); }).finally(() => { busy = false; paint(); });
-  } else { busy = false; paint(); }
 }

@@ -24,9 +24,6 @@
 
 /* Onboarding: only the action belonging to the current step is visible. */
 .live-scan-panel__actions[hidden], .live-scan-panel [hidden] { display:none!important; }
-.live-scan-panel [data-live-install-help] { grid-column:1/-1; color:#d2d2d2; font-size:12px; }
-.live-scan-panel [data-live-install-help] summary { cursor:pointer; text-decoration:underline; width:fit-content; }
-.live-scan-panel [data-live-install-help] p { margin-top:6px; }
 .live-scan-panel.is-device-active [data-live-enable] { background:transparent; color:#fff; border-color:#777; }
 .customer-qr-grid.live-scan-grid .qr-dashboard-card--polished .live-scan-card {
   width:auto; margin:0 16px 16px; grid-column:1/-1;
@@ -43,6 +40,4 @@
 .live-scan-panel [data-live-check]{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#237b52;color:#fff;font-size:15px;vertical-align:middle;margin-right:4px}
 .live-scan-panel [data-live-continue]{display:flex;align-items:center;gap:8px;color:#fff;border-top:1px solid #414141;padding-top:12px;grid-column:1/-1}
 .live-scan-panel [data-live-install],.live-scan-panel.is-device-active [data-live-test]{background:#fff;color:#151515;border-color:#fff;order:-1}
-.live-scan-panel [data-live-install-help].live-install-manual summary{display:inline-block;background:#fff;color:#151515;border:1px solid #fff;border-radius:11px;padding:11px 16px;font-size:13px;font-weight:700;text-decoration:none}
 .live-scan-panel [data-live-status]:empty{display:none}
-@media(max-width:600px){.live-scan-panel [data-live-install-help].live-install-manual summary{display:block;width:100%;text-align:center;box-sizing:border-box}}

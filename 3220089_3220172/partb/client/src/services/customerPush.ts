@@ -11,8 +11,21 @@ const vapid = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || "").trim();
 const appId = String(import.meta.env.VITE_FIREBASE_CUSTOMER_APP_ID || "").trim();
 type Device = { uid: string; token: string; standalone?: boolean; locale?: Locale };
 let listening = false;
-export const isInstalled = () => matchMedia("(display-mode: standalone)").matches ||
+// Keep live MediaQueryList instances: desktop Chromium can move the same
+// document from a browser tab into the installed app window without a reload.
+const appDisplayModes = ["standalone", "window-controls-overlay", "minimal-ui"]
+  .map(mode => window.matchMedia("(display-mode: " + mode + ")"));
+export const isInstalled = () => appDisplayModes.some(query => query.matches) ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
+export function observeAppDisplayMode(onChange: () => void): void {
+  for (const query of appDisplayModes) query.addEventListener("change", onChange);
+  // Recheck on return from the OS install dialog and restored pages.
+  window.addEventListener("focus", onChange);
+  window.addEventListener("pageshow", onChange);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") onChange();
+  });
+}
 export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const requiresInstalledAppForAlerts = () => isAppleMobile() || /Android/i.test(navigator.userAgent);

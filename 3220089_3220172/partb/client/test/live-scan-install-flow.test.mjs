@@ -32,7 +32,7 @@ test("full width QR grid override is desktop scoped", () => {
 
 test("onboarding never pretends to launch the installed app and places switches before editors", () => {
   const ui = read("src/components/liveScanCards.ts");
-  assert.match(ui, /install.hidden = !appRequired \|\| installedThisVisit \|\| !installPrompt/);
+  assert.match(ui, /install.hidden = !appRequired \|\| installedThisVisit \|\| !configured/);
   assert.match(ui, /enable.hidden = appRequired/);
   assert.doesNotMatch(ui, /Install \/ open SKANARE|Open SKANARE app/);
   assert.match(ui, /heading.after\(row\); else card.prepend\(row\)/);
@@ -72,4 +72,20 @@ test("four bilingual onboarding stages and test action remain available", () => 
   assert.match(ui, /await testCustomerPush\(\)/);
   assert.match(ui, /continueInApp.hidden = !installed/);
   assert.match(read("src/services/customerPush.ts"), /enabled && token === device.token && device.locale !== locale/);
+});
+
+
+test("desktop installation handoff rechecks app context without a reload", () => {
+  const ui = read("src/components/liveScanCards.ts");
+  const service = read("src/services/customerPush.ts");
+  assert.match(service, /query.addEventListener\("change", onChange\)/);
+  assert.match(service, /window.addEventListener\("focus", onChange\)/);
+  assert.match(service, /window-controls-overlay/);
+  assert.match(ui, /observeAppDisplayMode\(\(\) =>/);
+  assert.match(ui, /refreshInstallPanel = reconcileAppContext/);
+  assert.match(ui, /if \(appContext === inApp\)/);
+  assert.match(ui, /void customerPushEnabled\(\)/);
+  assert.match(ui, /version !== contextVersion/);
+  assert.match(ui, /if \(!installPrompt\) \{ status.textContent = manualInstall\(\); return; \}/);
+  for (const phrase of ["Already installed?", "Το έχεις ήδη εγκαταστήσει;", "How to install", "Πώς να κάνω εγκατάσταση", "even when your phone is locked", "ακόμα και με κλειδωμένο κινητό", "data-live-install-help"]) assert.ok(!ui.includes(phrase), phrase);
 });
