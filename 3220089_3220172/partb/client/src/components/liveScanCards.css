@@ -21,3 +21,20 @@
   .live-scan-panel [data-live-status] { grid-column: 1/-1; }
   .live-scan-panel [data-live-status]:empty { display:none; }
 }
+
+/* Onboarding: only the action belonging to the current step is visible. */
+.live-scan-panel__actions[hidden], .live-scan-panel [hidden] { display:none!important; }
+.live-scan-panel [data-live-install-help] { grid-column:1/-1; color:#d2d2d2; font-size:12px; }
+.live-scan-panel [data-live-install-help] summary { cursor:pointer; text-decoration:underline; width:fit-content; }
+.live-scan-panel [data-live-install-help] p { margin-top:6px; }
+.live-scan-panel.is-device-active [data-live-enable] { background:transparent; color:#fff; border-color:#777; }
+.customer-qr-grid.live-scan-grid .qr-dashboard-card--polished .live-scan-card {
+  width:auto; margin:0 16px 16px; grid-column:1/-1;
+}
+.my-qr-grid.live-scan-grid .my-qr-card .live-scan-card {
+  width:auto; margin:12px 16px 0; grid-column:1/-1;
+}
+@media (min-width:1024px) {
+  .customer-qr-grid.live-scan-grid .qr-dashboard-card--polished .live-scan-card { margin:0 22px 18px; }
+  .my-qr-grid.live-scan-grid .my-qr-card .live-scan-card { margin:16px 18px 0; }
+}

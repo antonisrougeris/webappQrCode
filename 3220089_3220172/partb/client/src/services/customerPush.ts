@@ -15,7 +15,8 @@ export const isInstalled = () => matchMedia("(display-mode: standalone)").matche
 export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const requiresInstalledAppForAlerts = () => isAppleMobile() || /Android/i.test(navigator.userAgent);
-export const canEnableCustomerAlerts = () => !requiresInstalledAppForAlerts() || isInstalled();
+// Keep onboarding identical on desktop and mobile: install, open, then opt in.
+export const canEnableCustomerAlerts = () => isInstalled();
 function installedAppRequired(): Error {
   return new Error(document.documentElement.lang === "el"
     ? "Άνοιξε το SKANARE από την αρχική οθόνη για να ενεργοποιήσεις ειδοποιήσεις."
@@ -34,14 +35,51 @@ function path(action: string) { return "/qr-codes/push/" + action; }
 function request<T>(action: string, method: string, token: string, extra = {}) {
   return apiRequest<T>(path(action), { method, body: JSON.stringify({ token, ...extra }) });
 }
-async function registration() {
-  const c = app().options;
-  const query = new URLSearchParams({
-    apiKey: c.apiKey || "", authDomain: c.authDomain || "", projectId: c.projectId || "",
-    messagingSenderId: c.messagingSenderId || "", appId: c.appId || "",
+// Changing the script URL forces the browser to check the new worker even when
+// an old Android WebAPK cached the original background notification handler.
+// Keep the root scope unchanged so existing FCM subscriptions remain valid.
+let registrationPromise: Promise<ServiceWorkerRegistration> | undefined;
+function waitForWorker(reg: ServiceWorkerRegistration, expected: string): Promise<ServiceWorkerRegistration> {
+  return new Promise((resolve, reject) => {
+    const watched = new Set<ServiceWorker>();
+    const clean = () => {
+      clearTimeout(timer);
+      reg.removeEventListener("updatefound", check);
+      navigator.serviceWorker.removeEventListener("controllerchange", check);
+      for (const worker of watched) worker.removeEventListener("statechange", check);
+    };
+    const check = () => {
+      if (reg.active?.scriptURL === expected && reg.active.state === "activated") {
+        clean(); resolve(reg); return;
+      }
+      for (const worker of [reg.installing, reg.waiting, reg.active]) {
+        if (worker && !watched.has(worker)) {
+          watched.add(worker); worker.addEventListener("statechange", check);
+        }
+      }
+    };
+    const timer = window.setTimeout(() => {
+      clean(); reject(new Error("Notification update is not ready. Reopen SKANARE and try again."));
+    }, 15000);
+    reg.addEventListener("updatefound", check);
+    navigator.serviceWorker.addEventListener("controllerchange", check);
+    check();
   });
-  await navigator.serviceWorker.register("/customer-messaging-sw.js?" + query, { scope: "/" });
-  return navigator.serviceWorker.ready;
+}
+function registration(): Promise<ServiceWorkerRegistration> {
+  if (!registrationPromise) {
+    registrationPromise = (async () => {
+      const c = app().options;
+      const query = new URLSearchParams({
+        apiKey: c.apiKey || "", authDomain: c.authDomain || "", projectId: c.projectId || "",
+        messagingSenderId: c.messagingSenderId || "", appId: c.appId || "", v: "3",
+      });
+      const url = new URL("/customer-messaging-sw.js?" + query, location.origin).href;
+      const reg = await navigator.serviceWorker.register(url, { scope: "/", updateViaCache: "none" });
+      return waitForWorker(reg, url);
+    })().catch(error => { registrationPromise = undefined; throw error; });
+  }
+  return registrationPromise;
 }
 // Prepare the worker for the install prompt, without asking permission or creating a token.
 export async function prepareCustomerInstall() {
@@ -50,15 +88,17 @@ export async function prepareCustomerInstall() {
 }
 export async function initCustomerForeground() {
   if (listening || !saved() || !liveConfigured() || !(await isSupported())) return;
+  await registration();
+  if (listening) return;
   listening = true;
   onMessage(getMessaging(app()), async ({ data }) => {
     if (data?.kind !== "skanare-live" || Notification.permission !== "granted") return;
     const reg = await navigator.serviceWorker.getRegistration("/");
     if (!reg) return;
     await reg.showNotification(data.title || "SKANARE LIVE", {
-      body: data.body, icon: "/live-brand-icon-192.png", badge: "/live-brand-badge.png",
+      body: data.body, icon: "/live-brand-icon-192.png?v=3", badge: "/live-brand-badge.png?v=3",
       tag: data.tag, data: { url: data.url },
-      ...({ image: "/live-brand-banner.png" } as NotificationOptions),
+      ...({ image: "/live-brand-banner.png?v=3" } as NotificationOptions),
     }).catch(() => undefined);
   });
 }
@@ -93,7 +133,7 @@ export async function customerPushEnabled() {
   if (!canEnableCustomerAlerts()) return false;
   const device = saved();
   // Require explicit app activation for legacy mobile browser registrations.
-  if (requiresInstalledAppForAlerts() && device?.standalone !== true) return false;
+  if (device?.standalone !== true) return false;
   if (!device || device.uid !== firebaseAuth.currentUser?.uid || !liveConfigured() ||
       !("Notification" in window) || Notification.permission !== "granted") return false;
   if (!(await isSupported())) return false;

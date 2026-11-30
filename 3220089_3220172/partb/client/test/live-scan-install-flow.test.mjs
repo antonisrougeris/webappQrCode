@@ -8,6 +8,7 @@ test("mobile browser cannot create or test customer push subscriptions", () => {
   assert.match(service, /enableCustomerPush\(\)[\s\S]*?if \(!canEnableCustomerAlerts\(\)\) throw installedAppRequired\(\);[\s\S]*?Notification.requestPermission/);
   assert.match(service, /testCustomerPush\(\)[\s\S]*?if \(!canEnableCustomerAlerts\(\)\)/);
   assert.match(service, /device\?\.standalone !== true/);
+  assert.match(service, /canEnableCustomerAlerts = \(\) => isInstalled\(\)/);
   const ui = read("src/components/liveScanCards.ts");
   assert.match(ui, /enable.hidden = appRequired/);
   assert.match(ui, /test.hidden = appRequired \|\| !active/);
@@ -26,4 +27,25 @@ test("branded manifest points to actual PNGs of declared sizes", () => {
 });
 test("full width QR grid override is desktop scoped", () => {
   assert.match(read("src/components/liveScanCards.css"), /@media \(min-width: 1024px\) \{\s*\.customer-qr-grid\.live-scan-grid/);
+});
+
+
+test("onboarding never pretends to launch the installed app and places switches before editors", () => {
+  const ui = read("src/components/liveScanCards.ts");
+  assert.match(ui, /install.hidden = !appRequired \|\| installedThisVisit \|\| !installPrompt/);
+  assert.match(ui, /enable.hidden = appRequired/);
+  assert.doesNotMatch(ui, /Install \/ open SKANARE|Open SKANARE app/);
+  assert.match(ui, /heading.after\(row\); else card.prepend\(row\)/);
+  assert.match(ui, /toggle.disabled = pending.has\(toggle\) \|\| busy \|\| appRequired \|\| !active/);
+});
+test("foreground and background use the same cache-busted branding and wait for new worker", () => {
+  const service = read("src/services/customerPush.ts");
+  const worker = read("public/customer-messaging-sw.js");
+  for (const asset of ["icon-192", "badge", "banner"]) {
+    const url = "/live-brand-" + asset + ".png?v=3";
+    assert.ok(service.includes(url));
+    assert.ok(worker.includes(url));
+  }
+  assert.match(service, /updateViaCache: "none"/);
+  assert.match(service, /return waitForWorker\(reg, url\)/);
 });

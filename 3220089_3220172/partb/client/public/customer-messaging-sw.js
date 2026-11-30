@@ -1,4 +1,4 @@
-/* Separate from the existing admin worker. Never cache authenticated pages. */
+/* SKANARE LIVE v3: same branded assets for scans and tests. Never cache authenticated pages. */
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const raw = event.notification.data?.url;
@@ -19,8 +19,8 @@ firebase.messaging().onBackgroundMessage(payload => {
   const d = payload.data || {};
   if (d.kind !== "skanare-live") return;
   return self.registration.showNotification(d.title || "SKANARE LIVE", {
-    body: d.body, icon: "/live-brand-icon-192.png", badge: "/live-brand-badge.png",
-    image: "/live-brand-banner.png", tag: d.tag, data: { url: d.url },
+    body: d.body, icon: "/live-brand-icon-192.png?v=3", badge: "/live-brand-badge.png?v=3",
+    image: "/live-brand-banner.png?v=3", tag: d.tag, data: { url: d.url },
   });
 });
 self.addEventListener("install", () => self.skipWaiting());
