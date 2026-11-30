@@ -41,19 +41,21 @@ export function purchaseMetaEventId(orderId: string): string {
 export function trackMetaEvent(
   event: MetaEventName,
   items: MetaItem[],
-  options: { value?: number; currency?: string; eventId?: string } = {}
+  options: { value?: number; currency?: string; eventId?: string; contentType?: "product" | "product_group" } = {}
 ): boolean {
   if (!loadMetaPixel() || !items.length) return false;
   const filtered = items.filter(item => item.item_id && Number(item.quantity || 1) > 0);
   if (!filtered.length) return false;
-  const ids = filtered.map(item => item.item_sku ? item.item_id + "::" + item.item_sku : item.item_id);
+  const contentType = options.contentType ?? (event === "ViewContent" ? "product_group" : "product");
+  const ids = filtered.map(item => contentType === "product" && item.item_sku
+    ? item.item_id + "::" + item.item_sku : item.item_id);
   const value = options.value ?? filtered.reduce((sum, item) =>
     sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
   if (!Number.isFinite(value) || value < 0) return false;
   const eventID = options.eventId || crypto.randomUUID();
   try {
     window.fbq?.("track", event, {
-      content_type: event === "ViewContent" ? "product_group" : "product",
+      content_type: contentType,
       content_ids: ids,
       contents: filtered.map((item, index) => ({
         id: ids[index], quantity: Number(item.quantity || 1),

@@ -41,6 +41,7 @@ import vivaRoutes from "./routes/viva.routes.js";
 import sitemapRoutes from "./routes/sitemap.routes.js";
 import seoProductRoutes from "./routes/seo-product.routes.js";
 import merchantRoutes from "./routes/merchant.routes.js";
+import metaFeedRoutes from "./routes/meta-feed.routes.js";
 import boxNowTestRoutes from "./routes/boxnow-test.routes.js";
 import boxNowRoutes from "./routes/boxnow.routes.js";
 import resendRoutes from "./routes/resend.routes.js";
@@ -136,6 +137,10 @@ app.use("/api/viva", webhookLimiter, vivaRoutes);
 app.use("/api/boxnow", webhookLimiter, boxNowRoutes);
 app.use("/api/resend", webhookLimiter, resendRoutes);
 app.use("/api/contact", contactLimiter, contactRoutes);
+
+// Public, read-only catalog for Meta crawlers; rate-limited without issuing
+// browser CSRF/session cookies or requiring customer authentication.
+app.use("/api/feeds", apiLimiter, metaFeedRoutes);
 
 /*
  * Lusca requires req.session because it stores the server-side CSRF secret

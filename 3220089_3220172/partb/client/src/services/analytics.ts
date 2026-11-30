@@ -20,7 +20,7 @@ type EcommerceOptions = {
 export function trackMetaEcommerceEvent(
   eventName: Exclude<EcommerceEventName, "purchase">,
   items: EcommerceItem[],
-  options: Pick<EcommerceOptions, "value" | "currency"> = {}
+  options: Pick<EcommerceOptions, "value" | "currency"> & { contentType?: "product" | "product_group" } = {}
 ): boolean {
   if (!items.length) return false;
   const eventMap = {
