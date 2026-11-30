@@ -1671,7 +1671,13 @@ if (imageStage) {
       price: Number(product.priceEUR ?? product.price ?? 0), quantity: 1
     }];
     trackEcommerceEvent("view_item", viewedItem);
-    trackMetaEcommerceEvent("view_item", viewedItem);
+    // Catalogs group multiple variants by product ID. A standalone product
+    // or a single SKU is instead tracked by its exact catalog item ID.
+    const catalogVariants = product.variants || [];
+    const singleSku = catalogVariants.length === 1 ? catalogVariants[0].sku : undefined;
+    trackMetaEcommerceEvent("view_item", viewedItem.map(item => ({
+      ...item, ...(singleSku ? { item_sku: String(singleSku) } : {})
+    })), { contentType: catalogVariants.length > 1 ? "product_group" : "product" });
     setupSizeGuideModal(product);
     let pendingDesktopAddToCart = false;
     let sizePromptTimeout: number | undefined;

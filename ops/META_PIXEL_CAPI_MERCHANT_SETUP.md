@@ -21,9 +21,18 @@ Consent is editable at `https://skanare.com/cookie-policy` using **Change cookie
    - InitiateCheckout after checkout loads
    - Purchase from the browser only after a verified Viva payment
    - Purchase from the **server** only when marketing consent was saved at checkout and Viva verified paid
-5. Meta browser/server purchases share `event_id = skanare_purchase_<order document ID>` for deduplication. Variant content IDs are `<productId>::<sku>` to match the catalog feed (ViewContent uses group ID).
+5. Meta browser/server purchases share `event_id = skanare_purchase_<order document ID>` for deduplication. Variant content IDs are `<productId>::<sku>` to match the catalog feed (ViewContent uses group ID for multiple variants and exact item ID for single-SKU or standalone products).
 
 **Limitations:** Meta browser conversion may be blocked by browser plugins. Server CAPI does not send old/historic orders. If CAPI fails after webhook, failure is logged without making Viva retry; a separate retry/monitoring job could be added for additional resilience. Hashing email before sending it to Meta does not make the data anonymous. Existing website visitors must explicitly accept the updated consent banner. Refunds/cancelations are not auto-reconciled with Meta in this first iteration.
+
+## Meta Commerce Manager product catalog — website sales
+
+1. Create an Online Products catalog in the Skanare business portfolio and connect the existing Meta dataset.
+2. Products / Data Sources → Add products → Data Feed → Commerce Manager → URL.
+3. Enter **https://skanare.com/api/feeds/meta.xml** after production deployment; no username or password is required. Set currency EUR and hourly scheduled updates.
+4. The RSS feed includes active storefront products, SKU-specific landing URLs and images, regular/sale prices, and stock status computed by the same storefront service, including shared blanks, finished stock and reservations. English is the feed language.
+5. The public route is read-only and rate-limited, with no background polling or new Firestore queries beyond the normal demand-cached storefront reads. Meta downloads a snapshot; the catalog is not real-time and checkout remains authoritative.
+6. Verify item counts, images, price, availability and dataset content ID matching in Commerce Manager. A catalog import never starts a paid campaign. This feed is for ads linking to the website, not Facebook checkout.
 
 ## Merchant Center setup — no paid Google Ads campaign needed
 
