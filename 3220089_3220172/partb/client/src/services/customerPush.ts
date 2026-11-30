@@ -2,13 +2,14 @@ import { getApp, getApps, initializeApp } from "firebase/app";
 import { deleteToken, getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { firebaseAuth } from "./firebase";
 import { apiRequest } from "./api";
+import { locale, type Locale } from "../i18n/locale";
 
 const KEY = "skanare-live-device";
 const vapid = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || "").trim();
 // FCM stores tokens per Firebase appId. Separate app ID prevents the admin
 // worker and customer worker from replacing one another's subscriptions.
 const appId = String(import.meta.env.VITE_FIREBASE_CUSTOMER_APP_ID || "").trim();
-type Device = { uid: string; token: string; standalone?: boolean };
+type Device = { uid: string; token: string; standalone?: boolean; locale?: Locale };
 let listening = false;
 export const isInstalled = () => matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -118,8 +119,8 @@ export async function enableCustomerPush() {
   if (!token || firebaseAuth.currentUser?.uid !== uid) throw new Error("Please sign in again.");
   const previous = saved();
   try {
-    await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
-    localStorage.setItem(KEY, JSON.stringify({ uid, token, standalone: isInstalled() }));
+    await request("subscription", "POST", token, { locale });
+    localStorage.setItem(KEY, JSON.stringify({ uid, token, standalone: isInstalled(), locale }));
     if (previous?.uid === uid && previous.token !== token) {
       await request("subscription", "DELETE", previous.token).catch(() => undefined);
     }
@@ -142,10 +143,16 @@ export async function customerPushEnabled() {
   if (!token) return false;
   if (token !== device.token) {
     await request("subscription", "DELETE", device.token);
-    await request("subscription", "POST", token, { locale: document.documentElement.lang === "el" ? "el" : "en" });
-    localStorage.setItem(KEY, JSON.stringify({ uid: device.uid, token, standalone: isInstalled() }));
+    await request("subscription", "POST", token, { locale });
+    localStorage.setItem(KEY, JSON.stringify({ uid: device.uid, token, standalone: isInstalled(), locale }));
   }
-  return (await request<{ enabled: boolean }>("status", "POST", token)).enabled;
+  const { enabled } = await request<{ enabled: boolean }>("status", "POST", token);
+  // Only update a registered device when its language changed, never on every load.
+  if (enabled && token === device.token && device.locale !== locale) {
+    await request("subscription", "POST", token, { locale });
+    localStorage.setItem(KEY, JSON.stringify({ ...device, locale }));
+  }
+  return enabled;
 }
 export async function disableCustomerPush() {
   const device = saved();

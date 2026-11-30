@@ -254,6 +254,8 @@ for (const page of pages) {
   html = translateAttributes(html);
   html = localizeLinks(html);
   html = upsertHead(html, page.route);
+  // Select the Greek launch URL before the browser discovers installability.
+  html = html.replace(/href="\/manifest\.webmanifest"/g, 'href="/manifest-el.webmanifest"');
 
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, html, "utf8");

@@ -472,6 +472,14 @@ function applyMetadata(): void {
   document.documentElement.lang =
     locale;
 
+  // Keep the manifest ID identical in both languages; only the launch route
+  // differs. Generated Greek pages already have the correct static link.
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (manifest) {
+    const href = locale === "el" ? "/manifest-el.webmanifest" : "/manifest.webmanifest";
+    if (manifest.getAttribute("href") !== href) manifest.setAttribute("href", href);
+  }
+
   const route =
     currentRouteKey();
 

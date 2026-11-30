@@ -49,3 +49,27 @@ test("foreground and background use the same cache-busted branding and wait for 
   assert.match(service, /updateViaCache: "none"/);
   assert.match(service, /return waitForWorker\(reg, url\)/);
 });
+
+
+test("both manifests keep one installed identity and launch the selected language", () => {
+  const en = JSON.parse(read("public/manifest.webmanifest"));
+  const el = JSON.parse(read("public/manifest-el.webmanifest"));
+  assert.equal(en.id, el.id);
+  assert.equal(en.scope, el.scope);
+  assert.equal(en.start_url, "/my-qr");
+  assert.equal(el.start_url, "/el/my-qr");
+  assert.equal(en.lang, "en");
+  assert.equal(el.lang, "el");
+  assert.deepEqual(en.icons, el.icons);
+  const localization = read("src/i18n/locale.ts");
+  assert.ok(localization.includes('locale === "el" ? "/manifest-el.webmanifest" : "/manifest.webmanifest"'));
+  assert.ok(read("scripts/build-localized-pages.mjs").includes('href="/manifest-el.webmanifest"'));
+});
+test("four bilingual onboarding stages and test action remain available", () => {
+  const ui = read("src/components/liveScanCards.ts");
+  for (const phrase of ["Caught someone's attention? 👀", "Τράβηξες την προσοχή κάποιου; 👀", "You're one step away!", "Ένα βήμα ακόμα!", "Ready to get noticed? 👀", "Έτοιμος να τραβήξεις τα βλέμματα; 👀", "You're ready to go!", "Όλα έτοιμα!", "Get the app", "Κατέβασε την εφαρμογή"]) assert.ok(ui.includes(phrase), phrase);
+  assert.match(ui, /test.hidden = appRequired \|\| !active/);
+  assert.match(ui, /await testCustomerPush\(\)/);
+  assert.match(ui, /continueInApp.hidden = !installed/);
+  assert.match(read("src/services/customerPush.ts"), /enabled && token === device.token && device.locale !== locale/);
+});
