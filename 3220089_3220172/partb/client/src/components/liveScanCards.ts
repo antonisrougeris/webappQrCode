@@ -50,6 +50,24 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       <button type="button" data-live-enable hidden disabled>${tr("Enable notifications", "Ενεργοποίηση ειδοποιήσεων")}</button>
       <button type="button" data-live-test hidden>${tr("Send test", "Δοκιμή ειδοποίησης")}</button>
     </div>
+    <section class="live-ios-install" data-live-ios-install hidden aria-label="${tr("Install SKANARE", "Εγκατάσταση SKANARE")}">
+      <h4>${tr("Install SKANARE", "Εγκατάσταση SKANARE")}</h4>
+      <p class="live-ios-intro">${tr("Get started in seconds.", "Ξεκίνα σε λίγα δευτερόλεπτα.")}</p>
+      <ol class="live-ios-steps">
+        <li>
+          <span class="live-ios-icon live-ios-share" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>
+          <div><strong>1. ${tr("Tap Share", "Πάτησε Κοινοποίηση")}</strong><p>${tr("Open the Safari menu and select Share.", "Άνοιξε το μενού του Safari και επίλεξε Κοινοποίηση.")}</p></div>
+        </li>
+        <li>
+          <span class="live-ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/></svg></span>
+          <div><strong>2. ${tr("Add to Home Screen", "Προσθήκη στην αρχική οθόνη")}</strong><p>${tr("Enable Open as Web App, if shown, and tap Add.", "Ενεργοποίησε το Άνοιγμα ως εφαρμογή ιστού, αν εμφανίζεται, και πάτησε Προσθήκη.")}</p></div>
+        </li>
+        <li>
+          <span class="live-ios-icon live-ios-phone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+          <div><strong>3. ${tr("Open SKANARE", "Άνοιξε το SKANARE")}</strong><p>${tr("Launch the app and enable notifications.", "Άνοιξε την εφαρμογή και ενεργοποίησε τις ειδοποιήσεις.")}</p></div>
+        </li>
+      </ol>
+    </section>
     <p data-live-continue hidden><span aria-hidden="true">↗</span> <strong>${tr("Continue in the SKANARE app", "Συνέχισε στην εφαρμογή SKANARE")}</strong></p>
     <p data-live-status role="status" aria-live="polite"></p>`;
   grid.before(panel);
@@ -62,6 +80,8 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
   const description = panel.querySelector<HTMLElement>("[data-live-description]")!;
   const check = panel.querySelector<HTMLElement>("[data-live-check]")!;
   const continueInApp = panel.querySelector<HTMLElement>("[data-live-continue]")!;
+  const iosInstall = panel.querySelector<HTMLElement>("[data-live-ios-install]")!;
+  const appleMobile = isAppleMobile();
   const toggles: HTMLInputElement[] = [];
   const pending = new Set<HTMLInputElement>();
   let active = false;
@@ -70,7 +90,9 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
   let appContext: boolean | undefined;
   let contextVersion = 0;
   function paintCopy(appRequired: boolean) {
-    const installed = appRequired && installedThisVisit;
+    // iOS browser storage is not reliable proof of a Home Screen install.
+    // Always show the manual guide there, but never inside the installed app.
+    const installed = appRequired && installedThisVisit && !appleMobile;
     check.hidden = !installed && !(active && !appRequired);
     continueInApp.hidden = !installed;
     if (installed) {
@@ -89,16 +111,14 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       description.textContent = tr("Turn on notifications and know when someone scans your QR.", "Ενεργοποίησε τις ειδοποιήσεις και μάθε πότε κάποιος σκανάρει το QR σου.");
     }
   }
-  // Safari and some browsers cannot provide a programmatic install prompt.
-  // Show only the essential instruction, and only after the user clicks Get the app.
-  const manualInstall = () => isAppleMobile()
-    ? tr("Tap Share, then Add to Home Screen.", "Πάτησε Κοινοποίηση και μετά Προσθήκη στην αρχική οθόνη.")
-    : tr("Choose Install app in your browser’s menu.", "Επίλεξε Εγκατάσταση εφαρμογής στο μενού του browser.");
+  // Non-iOS browsers without a native install prompt retain the short fallback.
+  const manualInstall = () => tr("Choose Install app in your browser’s menu.", "Επίλεξε Εγκατάσταση εφαρμογής στο μενού του browser.");
   function paint() {
     const appRequired = !canEnableCustomerAlerts();
     const configured = liveConfigured();
     paintCopy(appRequired);
-    install.hidden = !appRequired || installedThisVisit || !configured;
+    iosInstall.hidden = !appRequired || !appleMobile || !configured;
+    install.hidden = !appRequired || installedThisVisit || !configured || appleMobile;
     install.disabled = installing;
     enable.hidden = appRequired;
     enable.disabled = busy || !configured || appRequired;
@@ -142,7 +162,7 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
   }
   refreshInstallPanel = reconcileAppContext;
   install.onclick = async () => {
-    if (canEnableCustomerAlerts() || installedThisVisit || installing) return;
+    if (appleMobile || canEnableCustomerAlerts() || installedThisVisit || installing) return;
     if (!installPrompt) { status.textContent = manualInstall(); return; }
     const prompt = installPrompt;
     installing = true; paint();

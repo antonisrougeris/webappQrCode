@@ -89,3 +89,16 @@ test("desktop installation handoff rechecks app context without a reload", () =>
   assert.match(ui, /if \(!installPrompt\) \{ status.textContent = manualInstall\(\); return; \}/);
   for (const phrase of ["Already installed?", "Το έχεις ήδη εγκαταστήσει;", "How to install", "Πώς να κάνω εγκατάσταση", "even when your phone is locked", "ακόμα και με κλειδωμένο κινητό", "data-live-install-help"]) assert.ok(!ui.includes(phrase), phrase);
 });
+
+
+test("iPhone and iPad display three inline install steps without install or dismissal buttons", () => {
+  const ui = read("src/components/liveScanCards.ts");
+  const guide = ui.split('data-live-ios-install hidden')[1].split('</section>')[0];
+  assert.equal((guide.match(/<li>/g) || []).length, 3);
+  assert.doesNotMatch(guide, /<button|Got it/);
+  for (const phrase of ["Tap Share", "Add to Home Screen", "Open SKANARE", "Πάτησε Κοινοποίηση", "Προσθήκη στην αρχική οθόνη", "Άνοιξε το SKANARE"]) assert.ok(guide.includes(phrase), phrase);
+  assert.match(ui, /iosInstall.hidden = !appRequired \|\| !appleMobile \|\| !configured/);
+  assert.match(ui, /install.hidden = !appRequired \|\| installedThisVisit \|\| !configured \|\| appleMobile/);
+  assert.match(ui, /const installed = appRequired && installedThisVisit && !appleMobile/);
+  assert.match(ui, /if \(appleMobile \|\| canEnableCustomerAlerts\(\) \|\| installedThisVisit \|\| installing\) return/);
+});
