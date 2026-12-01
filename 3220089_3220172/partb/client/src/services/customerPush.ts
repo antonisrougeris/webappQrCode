@@ -106,7 +106,9 @@ export async function initCustomerForeground() {
   if (listening) return;
   listening = true;
   onMessage(getMessaging(app()), async ({ data }) => {
-    if (data?.kind !== "skanare-live" || Notification.permission !== "granted") return;
+    const device = saved();
+    if (!device || device.uid !== firebaseAuth.currentUser?.uid ||
+        data?.kind !== "skanare-live" || Notification.permission !== "granted") return;
     const reg = await navigator.serviceWorker.getRegistration("/");
     if (!reg) return;
     await reg.showNotification(data.title || "SKANARE LIVE", {
@@ -167,27 +169,42 @@ export async function customerPushEnabled() {
   }
   return enabled;
 }
+// Do not call Firebase deleteToken() on a fresh Messaging instance:
+ // it can try to install the default worker instead of the customer worker.
+async function unsubscribeExistingCustomerPush() {
+  if (!("serviceWorker" in navigator)) return false;
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  const worker = reg?.active;
+  if (!reg || !worker || new URL(worker.scriptURL).pathname !== "/customer-messaging-sw.js") return false;
+  const subscription = await reg.pushManager.getSubscription();
+  if (!subscription) return true;
+  return await subscription.unsubscribe() || !(await reg.pushManager.getSubscription());
+}
 export async function disableCustomerPush() {
   const device = saved();
   if (!device) return;
-  // Revoke on the server before signing out, so the next account cannot receive old alerts.
   let revoked = false;
+  let unsubscribed = false;
+  // Revoke the saved server token while the user is still authenticated.
   try {
     if (device.uid === firebaseAuth.currentUser?.uid) {
       await request("subscription", "DELETE", device.token);
       revoked = true;
     }
-  } finally {
-    try {
-      if (liveConfigured() && await isSupported()) {
-        await deleteToken(getMessaging(app()));
-        revoked = true;
-      }
-    } finally {
-      if (revoked) localStorage.removeItem(KEY);
-    }
+  } catch (error) {
+    console.warn("Could not revoke SKANARE LIVE subscription on server:", error);
   }
-  if (!revoked) throw new Error("Could not disable scan alerts on this device.");
+  // Only unsubscribe the existing customer worker. Never register another
+  // worker or ask for notification permission during logout.
+  try {
+    if (saved()?.token === device.token && saved()?.uid === device.uid) {
+      unsubscribed = await unsubscribeExistingCustomerPush();
+    }
+  } catch (error) {
+    console.warn("Could not unsubscribe SKANARE LIVE on this device:", error);
+  }
+  if (!revoked && !unsubscribed) throw new Error("Could not disable scan alerts on this device.");
+  if (saved()?.token === device.token && saved()?.uid === device.uid) localStorage.removeItem(KEY);
 }
 export async function testCustomerPush() {
   if (!canEnableCustomerAlerts()) throw installedAppRequired();

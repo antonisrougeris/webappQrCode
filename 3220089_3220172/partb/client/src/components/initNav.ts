@@ -142,8 +142,22 @@ ${t("account.signOut", "Sign out")}
 
       try {
         await transferCartToGuest();
-        await disableCustomerPush();
+        let pushCleanupFailed = false;
+        try {
+          await disableCustomerPush();
+        } catch (error) {
+          // A notification failure is not an authentication failure.
+          pushCleanupFailed = true;
+          console.warn("Logout: SKANARE LIVE cleanup failed:", error);
+        }
         await signOut(firebaseAuth);
+        if (pushCleanupFailed) {
+          // Rare case: both server and local revocation failed. Warn the user
+          // after signing out, without treating this as a failed logout.
+          window.alert(document.documentElement.lang === "el"
+            ? "Αποσυνδέθηκες. Δεν επιβεβαιώθηκε η απενεργοποίηση ειδοποιήσεων. Έλεγξε τις ρυθμίσεις ειδοποιήσεων της συσκευής σου."
+            : "Signed out. Notification cleanup could not be confirmed. Check this device's notification settings.");
+        }
 
         window.location.href =
           localizedPath(
