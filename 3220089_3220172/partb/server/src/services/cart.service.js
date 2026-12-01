@@ -1,5 +1,5 @@
 import { getDB } from "../config/db.js";
-import { KEYCHAIN_REWARD_PRODUCT_ID, qualifiesForKeychain, merchandiseSubtotal, freeKeychainItem, availableKeychainVariant } from "./free-keychain-reward.service.js";
+import { readGiftProduct, qualifiesForGift, merchandiseSubtotal, freeGiftItem, availableGiftVariant } from "./free-gift-reward.service.js";
 import { COLLECTIONS } from "../constants/collections.js";
 import { ApiError } from "../utils/apiError.js";
 import { createId, nowIso } from "../utils/ids.js";
@@ -101,11 +101,11 @@ export async function getCartByUserId(userId) {
 
   const items = (Array.isArray(data.items) ? data.items : []).filter((item) => !item.isFreeReward);
   let rewardItem = null;
-  if (qualifiesForKeychain(merchandiseSubtotal(items))) {
+  if (qualifiesForGift(merchandiseSubtotal(items))) {
     try {
-      const product = await getProductByIdOrSlug(KEYCHAIN_REWARD_PRODUCT_ID, { fresh: true, includeAvailability: false });
-      const variant = availableKeychainVariant(product);
-      if (variant !== null) rewardItem = freeKeychainItem(product, variant);
+      const product = await readGiftProduct(db);
+      const variant = availableGiftVariant(product, items);
+      if (variant !== null) rewardItem = freeGiftItem(product, variant);
     } catch { /* Out-of-stock or unpublished reward is not promised. */ }
   }
   return {

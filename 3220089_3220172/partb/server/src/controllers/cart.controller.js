@@ -25,9 +25,9 @@ import {
 export const getCart = asyncHandler(async (req, res) => {
   const owner = getCartOwner(req, res);
 
-const cart = await getCartByUserId(owner.id);
+  const cart = await getCartByUserId(owner.id);
 
-  return ok(res, { cart: await getCartByUserId(owner.id) });
+  return ok(res, { cart });
 });
 
 export const transferCartToGuest = asyncHandler(async (req, res) => {

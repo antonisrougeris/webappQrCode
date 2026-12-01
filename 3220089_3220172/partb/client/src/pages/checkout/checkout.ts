@@ -209,7 +209,7 @@ function escapeHtml(value: string): string {
 }
 
 function getCartItemTitle(item: CartItem): string {
-  return item.title || "Product";
+  return (item.isFreeReward && locale === "el" ? item.titleEl : item.title) || item.title || "Product";
 }
 
 function getCartItemImage(item: CartItem): string {
@@ -391,7 +391,7 @@ function appendMobileTopProduct(
       cost.append(oldPrice);
     }
     const free = document.createElement("strong");
-    free.textContent = "FREE";
+    free.textContent = locale === "el" ? "ΔΩΡΕΑΝ" : "FREE";
     cost.append(free);
   } else {
     const original = originalLinePrice(item);
@@ -436,7 +436,7 @@ function updateMobileTopSummary(
     for (const item of items) {
       appendMobileTopProduct(itemsContainer, item);
     }
-    // Match the free NFC gift shown by the existing full order summary.
+    // Match the free tote bag shown by the existing full order summary.
     if (freeReward) {
       appendMobileTopProduct(itemsContainer, freeReward, true);
     }
@@ -490,7 +490,7 @@ async function render(): Promise<void> {
   const cart = await getCart();
   const items: CartItem[] = cart?.items || [];
   trackBeginCheckout(cart);
-  const earnedKeychain = cart?.rewardItem || null;
+  const earnedGift = cart?.rewardItem || null;
 
   const giftSection =
     document.getElementById("gift-options") as HTMLDetailsElement | null;
@@ -632,20 +632,20 @@ async function render(): Promise<void> {
     })
     .join("");
 
-  const discountedSubtotal = subtotal * (1 - discount / 100);
-  const eligibleKeychain = discountedSubtotal >= 80 ? earnedKeychain : null;
-  if (eligibleKeychain) {
-    const title = escapeHtml(eligibleKeychain.title || "NFC Keychain");
-    const image = escapeHtml(eligibleKeychain.image || "/assets/img/logo_Image.png");
-    const rewardHref = escapeHtml(productPath(eligibleKeychain.slug || eligibleKeychain.productId || "nfc-keychain"));
-    const originalPrice = Number(eligibleKeychain.originalPrice || 0);
+  const discountedSubtotal = Math.max(0, Math.round(subtotal * 100) / 100 - Math.round(subtotal * discount) / 100);
+  const eligibleGift = discountedSubtotal >= 80 ? earnedGift : null;
+  if (eligibleGift) {
+    const title = escapeHtml((locale === "el" ? eligibleGift.titleEl : eligibleGift.title) || eligibleGift.title || "Scan to Discover Tote Bag");
+    const image = escapeHtml(eligibleGift.image || "/assets/img/logo_Image.png");
+    const rewardHref = escapeHtml(productPath(eligibleGift.slug || eligibleGift.productId || "scan-to-discover-tote-bag"));
+    const originalPrice = Number(eligibleGift.originalPrice || 0);
     container.insertAdjacentHTML("beforeend", `
       <div class="checkout-item checkout-item--free-reward">
         <div class="checkout-item__image-wrapper">
           <a class="checkout-product-link" href="${rewardHref}" aria-label="${title}"><img src="${image}" alt="${title}" /></a><span class="checkout-item__badge">1</span>
         </div>
-        <div class="checkout-item__info"><p><a class="checkout-product-link" href="${rewardHref}">${title}</a></p><small>Free gift with €80+ order</small></div>
-        <span class="checkout-reward-pricing"><del>${formatPrice(originalPrice)}</del><strong>FREE</strong></span>
+        <div class="checkout-item__info"><p><a class="checkout-product-link" href="${rewardHref}">${title}</a></p><small>${t("checkout.freeGift", "Free gift with €80+ order")}</small></div>
+        <span class="checkout-reward-pricing"><del>${formatPrice(originalPrice)}</del><strong>${locale === "el" ? "ΔΩΡΕΑΝ" : "FREE"}</strong></span>
       </div>
     `);
   }
@@ -688,7 +688,7 @@ async function render(): Promise<void> {
 
   document.getElementById("total")!.textContent = formatPrice(total);
   updateMobileOrderSummary(items, total);
-  updateMobileTopSummary(items, discountedSubtotal, shipping, giftFee, tipAmount, total, eligibleKeychain);
+  updateMobileTopSummary(items, discountedSubtotal, shipping, giftFee, tipAmount, total, eligibleGift);
   updateCheckoutSavings(items, subtotal, discountedSubtotal, total);
   restoreMobilePaymentPosition();
 
@@ -708,10 +708,9 @@ if (msg) {
     const amountLeft =
       50 - discountedSubtotal;
 
-    msg.textContent =
-      `Add ${formatPrice(
-        amountLeft
-      )} for FREE shipping`;
+    msg.textContent = locale === "el"
+      ? `Πρόσθεσε ${formatPrice(amountLeft)} για δωρεάν μεταφορικά`
+      : `Add ${formatPrice(amountLeft)} for FREE shipping`;
 
   } else if (
     discountedSubtotal < 80
@@ -720,19 +719,17 @@ if (msg) {
     const amountLeft =
       80 - discountedSubtotal;
 
-    msg.textContent =
-      `Add ${formatPrice(
-        amountLeft
-      )} more to get a FREE NFC Keychain`;
+    msg.textContent = locale === "el"
+      ? `Πρόσθεσε ακόμη ${formatPrice(amountLeft)} για δωρεάν Tote Bag`
+      : `Add ${formatPrice(amountLeft)} more to get a FREE Tote Bag`;
 
   } else {
 
-    msg.textContent =
-      "FREE NFC Keychain included 🎁";
+    msg.textContent = eligibleGift
+      ? (locale === "el" ? "ΔΩΡΕΑΝ Tote Bag στην παραγγελία σου 🎁" : "FREE Tote Bag included 🎁")
+      : (locale === "el" ? "Το δωρεάν Tote Bag δεν είναι προσωρινά διαθέσιμο" : "The free Tote Bag is currently unavailable");
 
-    msg.classList.add(
-      "is-unlocked"
-    );
+    if (eligibleGift) msg.classList.add("is-unlocked");
   }
 }
 }

@@ -8,6 +8,7 @@ export interface CartItem {
   id: string;
   productId: string;
   title: string;
+  titleEl?: string;
   slug?: string;
   price: number;
   originalPrice?: number;

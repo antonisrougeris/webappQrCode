@@ -32,9 +32,18 @@ test("cart and checkout link real products using locale aware paths",()=>{
  assert.match(checkout,/class="checkout-product-link" href="\$\{href\}"/);
  assert.match(checkout,/class="checkout-product-link" href="\$\{rewardHref\}"/);
 });
-test("free keychain retains zero-price and original retail price comparison",()=>{
+test("free tote bag retains zero-price and original retail price comparison",()=>{
  assert.match(cart,/formatPrice\(Number\(rewardItem\.originalPrice \|\| 0\)\)/);
- assert.match(checkout,/const originalPrice = Number\(eligibleKeychain\.originalPrice \|\| 0\)/);
- assert.match(styles,/\.free-keychain-cart-reward__pricing del/);
+ assert.match(checkout,/const originalPrice = Number\(eligibleGift\.originalPrice \|\| 0\)/);
+ assert.match(styles,/\.free-gift-cart-reward__pricing del/);
  assert.match(styles,/\.checkout-reward-pricing del/);
+});
+
+
+test("all active cart and checkout gift labels refer to the tote, not NFC",()=>{
+ assert.doesNotMatch(cart+checkout,/NFC Keychain|nfc-keychain|FREE_KEYCHAIN_TARGET|KEYCHAIN\s*<\/span>/i);
+ assert.match(cart,/TOTE BAG/);
+ assert.match(cart,/scan-to-discover-tote-bag/);
+ assert.match(checkout,/scan-to-discover-tote-bag/);
+ assert.match(checkout,/if \(eligibleGift\) msg.classList.add\("is-unlocked"\)/);
 });

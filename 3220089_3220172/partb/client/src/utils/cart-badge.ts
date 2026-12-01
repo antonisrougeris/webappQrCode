@@ -13,7 +13,7 @@ let initialized = false;
 let revision = 0;
 
 export function getCartCount(cart: CartCountData): number {
-  // The free NFC keychain is a separate promotional reward and must not
+  // The free gift is a separate promotional reward and must not
   // increase the customer's paid product quantity.
   if (Array.isArray(cart.items)) {
     return cart.items.reduce((sum, item) => {

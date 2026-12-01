@@ -25,7 +25,7 @@ initNav();
 initMobileMenu();
 
 const FREE_SHIPPING_TARGET = 50;
-const FREE_KEYCHAIN_TARGET = 80;
+const FREE_GIFT_TARGET = 80;
 const PREMIUM_GIFT_PRICE = 1.5;
 
 function getGiftTier(cart: Cart | null | undefined): "none" | "simple" | "premium" {
@@ -215,11 +215,11 @@ function updateProgress(total: number, rewardAvailable: boolean): string {
 
   if (total < FREE_SHIPPING_TARGET) {
     percent = (total / FREE_SHIPPING_TARGET) * 50;
-  } else if (total < FREE_KEYCHAIN_TARGET) {
+  } else if (total < FREE_GIFT_TARGET) {
     percent =
       50 +
       ((total - FREE_SHIPPING_TARGET) /
-        (FREE_KEYCHAIN_TARGET - FREE_SHIPPING_TARGET)) *
+        (FREE_GIFT_TARGET - FREE_SHIPPING_TARGET)) *
         50;
   } else {
     percent = 100;
@@ -228,7 +228,7 @@ function updateProgress(total: number, rewardAvailable: boolean): string {
   percent = Math.min(percent, 100);
 
   const isShippingDone = total >= FREE_SHIPPING_TARGET;
-  const isKeychainDone = total >= FREE_KEYCHAIN_TARGET && rewardAvailable;
+  const isGiftDone = total >= FREE_GIFT_TARGET && rewardAvailable;
 
   let message = "";
 
@@ -236,14 +236,14 @@ function updateProgress(total: number, rewardAvailable: boolean): string {
     message = `${t("cart.only", "Only")} ${formatPrice(
       FREE_SHIPPING_TARGET - total
     )} ${t("cart.awayFreeShipping", "away from free shipping")}`;
-  } else if (total < FREE_KEYCHAIN_TARGET) {
+  } else if (total < FREE_GIFT_TARGET) {
     message = `${t("cart.add", "Add")} ${formatPrice(
-      FREE_KEYCHAIN_TARGET - total
-    )} ${(locale === "el" ? "ακόμη για δωρεάν NFC μπρελόκ" : "more for a FREE NFC Keychain")}`;
+      FREE_GIFT_TARGET - total
+    )} ${(locale === "el" ? "ακόμη για δωρεάν Tote Bag" : "more for a FREE Tote Bag")}`;
   } else {
     message = rewardAvailable
-      ? (locale === "el" ? "Ξεκλείδωσες δωρεάν NFC μπρελόκ!" : "You unlocked a FREE NFC Keychain!")
-      : (locale === "el" ? "Το δωρεάν NFC μπρελόκ δεν είναι προσωρινά διαθέσιμο" : "The free NFC Keychain is currently unavailable");
+      ? (locale === "el" ? "Ξεκλείδωσες δωρεάν Tote Bag!" : "You unlocked a FREE Tote Bag!")
+      : (locale === "el" ? "Το δωρεάν Tote Bag δεν είναι προσωρινά διαθέσιμο" : "The free Tote Bag is currently unavailable");
   }
 
   return `
@@ -261,20 +261,20 @@ function updateProgress(total: number, rewardAvailable: boolean): string {
             </svg>
           </div>
           <span data-no-i18n>
-            <small>FREE</small>
-            SHIPPING
+            <small>${locale === "el" ? "ΔΩΡΕΑΝ" : "FREE"}</small>
+            ${locale === "el" ? "ΜΕΤΑΦΟΡΙΚΑ" : "SHIPPING"}
           </span>
         </div>
 
-        <div class="progress-step step-2 ${isKeychainDone ? "done" : ""}">
+        <div class="progress-step step-2 ${isGiftDone ? "done" : ""}">
           <div class="icon">
             <svg viewBox="0 0 22 22" width="18" height="18">
               <path d="M19.5 6.25h-1.065A2.709 2.709 0 0 0 18.75 5a2.747 2.747 0 0 0-4.876-1.739L12 5.752l-1.881-2.5A2.747 2.747 0 0 0 5.25 5a2.709 2.709 0 0 0 .315 1.25H4.5A2.253 2.253 0 0 0 2.25 8.5V12a.75.75 0 0 0 .75.75h.25V18A3.383 3.383 0 0 0 7 21.75h10A3.383 3.383 0 0 0 20.75 18v-5.25H21a.75.75 0 0 0 .75-.75V8.5a2.253 2.253 0 0 0-2.25-2.25zm.75 2.25v2.75h-7.5v-3.5h6.75a.751.751 0 0 1 .75.75zm-5.211-4.293A1.223 1.223 0 0 1 16 3.75a1.25 1.25 0 0 1 0 2.5h-2.5l1.539-2.043zM6.75 5A1.252 1.252 0 0 1 8 3.75a1.213 1.213 0 0 1 .948.441L10.5 6.25H8A1.252 1.252 0 0 1 6.75 5zm-3 3.5a.751.751 0 0 1 .75-.75h6.75v3.5h-7.5zm1 9.5v-5.25h6.5v7.5H7c-1.577 0-2.25-.673-2.25-2.25zm14.5 0c0 1.577-.673 2.25-2.25 2.25h-4.25v-7.5h6.5z"/>
             </svg>
           </div>
           <span data-no-i18n>
-            <small>FREE</small>
-            KEYCHAIN
+            <small>${locale === "el" ? "ΔΩΡΕΑΝ" : "FREE"}</small>
+            TOTE BAG
           </span>
         </div>
       </div>
@@ -505,12 +505,12 @@ async function renderCartFromState(
             )
         )
         .join("")}
-      ${rewardItem ? `<div class="free-keychain-cart-reward">
-        <span class="free-keychain-cart-reward__ribbon">${locale === "el" ? "ΔΩΡΕΑΝ ΔΩΡΟ" : "FREE GIFT UNLOCKED"}</span>
-        <a class="cart-product-link cart-product-link--image" href="${escapeHtml(productPath(rewardItem.slug || rewardItem.productId || "nfc-keychain"))}"><img src="${escapeHtml(rewardItem.image || "/assets/img/logo_Image.png")}" alt="NFC Keychain" /></a>
-        <div><strong><a class="cart-product-link" href="${escapeHtml(productPath(rewardItem.slug || rewardItem.productId || "nfc-keychain"))}">${locale === "el" ? "NFC Μπρελόκ" : "NFC Keychain"}</a></strong>
+      ${rewardItem ? `<div class="free-gift-cart-reward">
+        <span class="free-gift-cart-reward__ribbon">${locale === "el" ? "ΔΩΡΕΑΝ ΔΩΡΟ" : "FREE GIFT UNLOCKED"}</span>
+        <a class="cart-product-link cart-product-link--image" href="${escapeHtml(productPath(rewardItem.slug || rewardItem.productId || "scan-to-discover-tote-bag"))}"><img src="${escapeHtml(rewardItem.image || "/assets/img/logo_Image.png")}" alt="${escapeHtml((locale === "el" ? rewardItem.titleEl : rewardItem.title) || "Scan to Discover Tote Bag")}" /></a>
+        <div><strong><a class="cart-product-link" href="${escapeHtml(productPath(rewardItem.slug || rewardItem.productId || "scan-to-discover-tote-bag"))}">${escapeHtml((locale === "el" ? rewardItem.titleEl : rewardItem.title) || "Scan to Discover Tote Bag")}</a></strong>
           <small>${locale === "el" ? "Προστέθηκε δωρεάν με αγορές από 80 €" : "Free with eligible €80+ order"}</small></div>
-        <span class="free-keychain-cart-reward__pricing"><del>${formatPrice(Number(rewardItem.originalPrice || 0))}</del><strong class="free-keychain-cart-reward__price">FREE</strong></span>
+        <span class="free-gift-cart-reward__pricing"><del>${formatPrice(Number(rewardItem.originalPrice || 0))}</del><strong class="free-gift-cart-reward__price">${locale === "el" ? "ΔΩΡΕΑΝ" : "FREE"}</strong></span>
       </div>` : ""}
     </section>
 

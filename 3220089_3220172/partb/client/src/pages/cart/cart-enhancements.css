@@ -404,14 +404,14 @@ body.gift-dialog-open {
   font-size: 0.8rem;
 }
 
-.free-keychain-cart-reward{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;
+.free-gift-cart-reward{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;
  align-items:center;margin:12px 0 22px;padding:14px;border:1px solid #bbdfc3;
  background:#f0f9f1;border-radius:14px;position:relative}
-.free-keychain-cart-reward__ribbon{grid-column:1/-1;color:#217243;font-size:10px;font-weight:800;letter-spacing:.075em}
-.free-keychain-cart-reward img{display:block;width:64px;height:64px;object-fit:contain;border-radius:9px;background:white}
-.free-keychain-cart-reward strong{font-size:13px}
-.free-keychain-cart-reward small{display:block;margin-top:4px;color:#54705a;font-size:11px;line-height:1.4}
-.free-keychain-cart-reward__price{color:#19803b;font-size:13px;white-space:nowrap}
+.free-gift-cart-reward__ribbon{grid-column:1/-1;color:#217243;font-size:10px;font-weight:800;letter-spacing:.075em}
+.free-gift-cart-reward img{display:block;width:64px;height:64px;object-fit:contain;border-radius:9px;background:white}
+.free-gift-cart-reward strong{font-size:13px}
+.free-gift-cart-reward small{display:block;margin-top:4px;color:#54705a;font-size:11px;line-height:1.4}
+.free-gift-cart-reward__price{color:#19803b;font-size:13px;white-space:nowrap}
 .checkout-item--free-reward{background:#f0f9f1;border:1px solid #bcdac2;border-radius:11px;padding:10px}
 .checkout-item--free-reward>strong{color:#16783b;font-weight:850}
 
@@ -422,9 +422,9 @@ body.gift-dialog-open {
 .cart-product-link:focus-visible,.checkout-product-link:focus-visible {outline:2px solid #111;outline-offset:3px;}
 .drawer-cart-item > .cart-product-link--image {display:block;align-self:start;min-width:0;}
 .drawer-cart-item > .cart-product-link--image img {display:block;width:92px;height:112px;object-fit:cover;}
-.free-keychain-cart-reward .cart-product-link--image img {display:block;width:64px;height:64px;object-fit:contain;border-radius:9px;background:#fff;}
-.free-keychain-cart-reward__pricing,.checkout-reward-pricing {display:flex;align-items:flex-end;flex-direction:column;justify-content:center;gap:3px;white-space:nowrap;}
-.free-keychain-cart-reward__pricing del,.checkout-reward-pricing del {font-size:12px;color:#888;font-weight:500;}
+.free-gift-cart-reward .cart-product-link--image img {display:block;width:64px;height:64px;object-fit:contain;border-radius:9px;background:#fff;}
+.free-gift-cart-reward__pricing,.checkout-reward-pricing {display:flex;align-items:flex-end;flex-direction:column;justify-content:center;gap:3px;white-space:nowrap;}
+.free-gift-cart-reward__pricing del,.checkout-reward-pricing del {font-size:12px;color:#888;font-weight:500;}
 .checkout-reward-pricing strong {color:#16783b;font-weight:850;}
 .checkout-item__image-wrapper > .checkout-product-link {display:block;width:100%;height:100%;}
 .checkout-item__image-wrapper > .checkout-product-link img {width:100%;height:100%;object-fit:cover;}

@@ -11,7 +11,7 @@ test("badge attaches to existing header cart link without replacing SVG",()=>{
  assert.match(css,/background:\s*#111/);
  assert.doesNotMatch(css,/#ffc|yellow/i);
 });
-test("count sums paid units, not separate promotional keychain",()=>{
+test("count sums paid units, not separate promotional gift",()=>{
  assert.match(badge,/item\.isFreeReward/);
  assert.match(badge,/sum \+ \(Number\.isFinite\(quantity\)/);
  assert.match(badge,/badge\.hidden = count === 0/);
