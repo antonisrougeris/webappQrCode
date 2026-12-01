@@ -55,16 +55,20 @@ export function enhanceLiveScanCards(grid: HTMLElement, qrs: QrCode[]) {
       <p class="live-ios-intro">${tr("Get started in seconds.", "Ξεκίνα σε λίγα δευτερόλεπτα.")}</p>
       <ol class="live-ios-steps">
         <li>
-          <span class="live-ios-icon live-ios-share" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg></span>
-          <div><strong>1. ${tr("Tap Share", "Πάτησε Κοινοποίηση")}</strong><p>${tr("Open the Safari menu and select Share.", "Άνοιξε το μενού του Safari και επίλεξε Κοινοποίηση.")}</p></div>
+          <span class="live-ios-icon live-ios-menu" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M3 12h16M3 19h11"/></svg></span>
+          <div><strong>1. ${tr("Open the Safari menu", "Άνοιξε το μενού του Safari")}</strong><p>${tr("Tap", "Πάτησε")} <span class="live-ios-inline live-ios-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M3 12h16M3 19h11"/></svg></span> ${tr("and then Share", "και μετά Κοινοποίηση")} <span class="live-ios-inline live-ios-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M8 9H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1h-3"/></svg></span>.</p></div>
         </li>
         <li>
           <span class="live-ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/></svg></span>
-          <div><strong>2. ${tr("Add to Home Screen", "Προσθήκη στην αρχική οθόνη")}</strong><p>${tr("Enable Open as Web App, if shown, and tap Add.", "Ενεργοποίησε το Άνοιγμα ως εφαρμογή ιστού, αν εμφανίζεται, και πάτησε Προσθήκη.")}</p></div>
+          <div><strong>2. ${tr("Add to Home Screen", "Προσθήκη στην αρχική οθόνη")}</strong><p>${tr("Scroll down and select Add to Home Screen.", "Κάνε scroll προς τα κάτω και επίλεξε Προσθήκη στην αρχική οθόνη.")}</p></div>
         </li>
         <li>
-          <span class="live-ios-icon live-ios-phone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
-          <div><strong>3. ${tr("Open SKANARE", "Άνοιξε το SKANARE")}</strong><p>${tr("Launch the app and enable notifications.", "Άνοιξε την εφαρμογή και ενεργοποίησε τις ειδοποιήσεις.")}</p></div>
+          <span class="live-ios-icon live-ios-toggle" aria-hidden="true"><svg viewBox="0 0 52 32"><rect x="1" y="1" width="50" height="30" rx="15" fill="#34c759"/><circle cx="36" cy="16" r="12" fill="#fff"/></svg></span>
+          <div><strong>3. ${tr("Open as Web App", "Άνοιγμα ως εφαρμογή ιστού")}</strong><p>${tr("Turn on Open as Web App, if available, and tap Add.", "Ενεργοποίησε την επιλογή, αν εμφανίζεται, και πάτησε Προσθήκη.")}</p></div>
+        </li>
+        <li>
+          <span class="live-ios-icon live-ios-brand" aria-hidden="true"><img src="/live-brand-icon-192.png?v=3" alt="" width="38" height="38"></span>
+          <div><strong>4. ${tr("Open SKANARE", "Άνοιξε το SKANARE")}</strong><p>${tr("Launch SKANARE from your home screen and enable notifications.", "Άνοιξε την εφαρμογή από την αρχική οθόνη και ενεργοποίησε τις ειδοποιήσεις.")}</p></div>
         </li>
       </ol>
     </section>

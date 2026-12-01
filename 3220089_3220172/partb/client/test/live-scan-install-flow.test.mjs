@@ -91,12 +91,16 @@ test("desktop installation handoff rechecks app context without a reload", () =>
 });
 
 
-test("iPhone and iPad display three inline install steps without install or dismissal buttons", () => {
+test("iPhone and iPad display four inline install steps without install or dismissal buttons", () => {
   const ui = read("src/components/liveScanCards.ts");
   const guide = ui.split('data-live-ios-install hidden')[1].split('</section>')[0];
-  assert.equal((guide.match(/<li>/g) || []).length, 3);
-  assert.doesNotMatch(guide, /<button|Got it/);
-  for (const phrase of ["Tap Share", "Add to Home Screen", "Open SKANARE", "Πάτησε Κοινοποίηση", "Προσθήκη στην αρχική οθόνη", "Άνοιξε το SKANARE"]) assert.ok(guide.includes(phrase), phrase);
+  assert.equal((guide.match(/<li>/g) || []).length, 4);
+  assert.doesNotMatch(guide, /<button|Got it|If you see|Αν βλέπεις/);
+  assert.match(guide, /live-ios-inline live-ios-menu/);
+  assert.match(guide, /live-ios-inline live-ios-share/);
+  assert.match(guide, /fill="#34c759"/);
+  assert.match(guide, /src="\/live-brand-icon-192\.png\?v=3"/);
+  for (const phrase of ["Open the Safari menu", "and then Share", "Add to Home Screen", "Open as Web App", "Open SKANARE", "Άνοιξε το μενού του Safari", "και μετά Κοινοποίηση", "Προσθήκη στην αρχική οθόνη", "Άνοιγμα ως εφαρμογή ιστού", "Άνοιξε το SKANARE"]) assert.ok(guide.includes(phrase), phrase);
   assert.match(ui, /iosInstall.hidden = !appRequired \|\| !appleMobile \|\| !configured/);
   assert.match(ui, /install.hidden = !appRequired \|\| installedThisVisit \|\| !configured \|\| appleMobile/);
   assert.match(ui, /const installed = appRequired && installedThisVisit && !appleMobile/);

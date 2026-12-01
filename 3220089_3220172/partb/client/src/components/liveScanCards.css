@@ -52,5 +52,10 @@
 .live-ios-steps strong{display:block;color:#151515;font-size:14px;line-height:1.35;margin-bottom:4px}
 .live-ios-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#eef0f3;color:#151515}
 .live-ios-icon svg{width:24px;height:24px;display:block}
-.live-ios-icon.live-ios-share{color:#007aff}.live-ios-icon.live-ios-phone{background:#151515;color:#fff}
+.live-ios-menu{color:#777}
+.live-ios-share{color:#007aff}
+.live-ios-inline{display:inline-flex;vertical-align:-3px;align-items:center;justify-content:center;width:17px;height:17px}
+.live-ios-inline svg{width:17px;height:17px;display:block}
+.live-ios-icon.live-ios-toggle svg{width:36px;height:auto}
+.live-ios-icon.live-ios-brand img{width:38px;height:38px;max-width:90%;max-height:90%;object-fit:contain;display:block;border-radius:8px}
 @media(max-width:600px){.live-scan-panel .live-ios-install{padding:14px}.live-ios-steps li{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:12px 0}.live-ios-icon{width:40px;height:40px}}
