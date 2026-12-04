@@ -78,6 +78,7 @@ export function giftOrderItem(product, variant, locale, id) {
   const reward = freeGiftItem(product, variant);
   return {
     id, productId: reward.productId, slug: reward.slug,
+    productCategory: String(product.category || ""),
     title: locale === "el" ? reward.titleEl : reward.title,
     image: reward.image, quantity: 1, unitPrice: 0,
     originalUnitPrice: reward.originalPrice, discountPercent: 0,

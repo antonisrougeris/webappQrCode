@@ -450,7 +450,7 @@
  <div class="inv-panel" data-inv-panel="blanks"><h3>Blank T-Shirts</h3><p>Shared physical blanks plus extra virtual sell capacity. Does not include finished shirts.</p><div class="inv-scroll"><table class="inv-table"><thead><tr><th>Color / Size</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Virtual limit</th><th>Backorders</th><th>Sellable*</th><th>Actions</th></tr></thead><tbody id="sharedBlanksBody"></tbody></table></div><small>* Before live cart and checkout holds. Storefront stock also subtracts temporary reservations.</small></div>
  <div class="inv-panel hidden" data-inv-panel="finished"><h3>Finished T-Shirts</h3><p>Only shirts physically pressed with an A3 and QR scan checked; a generated A3 file is not a finished shirt.</p><div class="inv-scroll"><table class="inv-table"><thead><tr><th>QR</th><th>Design</th><th>Color / Size</th><th>Physical status</th><th>Source</th><th>Action</th></tr></thead><tbody id="sharedFinishedBody"></tbody></table></div><small>If a shirt used a blank already in On Hand, consume a tracked blank. Otherwise register an existing printed shirt without decrementing blanks.</small></div>
  <div class="inv-panel hidden" data-inv-panel="production"><h3>Production Queue</h3><p>A production job is the work required to prepare a line from a paid T-shirt order.</p><div class="inv-scroll"><table class="inv-table"><thead><tr><th>Order</th><th>Product</th><th>Blank</th><th>Physical / Virtual / Finished</th><th>Status</th><th>Next action</th></tr></thead><tbody id="sharedJobsBody"></tbody></table></div></div>
- <div class="inv-panel hidden" data-inv-panel="transfers"><h3>QR &amp; DTF Transfers</h3><p>Unapplied QR transfers are printing materials, not garments.</p><div class="inv-actions"><button id="openAddStockButton" class="admin-secondary-button">+ Generate A3</button><button data-open-dtf="qr" class="admin-secondary-button">+ QR-only</button><button data-open-dtf="component" class="admin-secondary-button">+ Logo / Neck / Text / Size</button><button data-open-dtf="inventory" class="admin-secondary-button">Physical DTF stock</button></div><h4>QR-only</h4><div id="sharedQrList"></div><h4>A3 artwork</h4><div id="sharedA3List"></div></div>
+ <div class="inv-panel hidden" data-inv-panel="transfers"><h3>QR &amp; DTF Transfers</h3><p>Unapplied QR transfers are printing materials, not garments.</p><div class="inv-actions"><button id="openAddStockButton" class="admin-secondary-button">+ Generate A3</button><button data-open-dtf="qr" class="admin-secondary-button">+ QR-only</button><button data-open-dtf="component" class="admin-secondary-button">+ Logo / Neck / Text / Size</button><button data-open-dtf="inventory" class="admin-secondary-button">Physical DTF stock</button></div><h4>QR-only</h4><div id="sharedQrList"></div><h4>A3 artwork · T-Shirts</h4><div id="sharedA3List"></div><h4>A3 artwork · Accessories</h4><div id="sharedAccessoryA3List"></div></div>
  </section>
       <!-- DISCOUNT CODES -->
       <section id="view-discounts" class="admin-view hidden">
@@ -709,6 +709,7 @@
         <button class="admin-icon-button" type="button" data-close-stock-modal>✕</button>
       </header>
       <form id="stockForm" class="admin-modal__body">
+        <label class="admin-field"><span>Category</span><select id="stockCategory"><option value="tshirt">T-Shirts</option><option value="accessory">Accessories</option></select></label>
         <label class="admin-field"><span>Product</span><select id="stockProductId" required></select></label>
         <div class="admin-form-grid">
           <label class="admin-field"><span>Color</span><select id="stockColorSelect"></select></label>
@@ -723,7 +724,7 @@
         <label class="admin-field"><span>How many ready QR items?</span><input id="stockQuantity" type="number" min="1" max="100" step="1" value="1" required /></label>
         <div class="admin-detail-group">
           <strong>What this does</strong>
-          <p class="admin-muted">Creates real ready QR inventory with status <b>available</b> for the selected size / option, plus the printable QR / A3 file. This is separate from made-to-order stock.</p>
+          <p id="stockArtworkInfo" class="admin-muted"></p><p class="admin-muted">Creates ready QR inventory with status <b>available</b>, separate from made-to-order stock. Generate only for units you intend to print; avoid counting the same unit twice.</p>
         </div>
         <p id="stockFormStatus" class="admin-inline-status"></p>
         <div class="admin-modal__footer">

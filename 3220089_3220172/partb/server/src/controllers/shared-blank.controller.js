@@ -7,6 +7,7 @@ import {
  BLANK_COLLECTION, JOB_COLLECTION, SETTINGS_COLLECTION, SETTINGS_ID,
  BLANK_COLORS, BLANK_SIZES, blankNewRow, sharedAvailable, readSharedEnabled,isAvailableFinishedGood,
 } from "../services/shared-blank-inventory.service.js";
+import { isTshirtPrintProduct } from "../utils/printProductCategory.js";
 import { pruneExpiredHolds } from "../services/inventory-reservation.service.js";
 
 const keyFromInput = body => {
@@ -42,10 +43,13 @@ export const getSharedBlankInventory = asyncHandler(async (_req,res) => {
  const qrItems=qrs.docs.map(doc=>({id:doc.id,shortId:doc.data().shortId||"",printColor:doc.data().modularPrintColor||"",status:doc.data().status,printFileUrl:doc.data().printFileUrl||"",orderId:doc.data().orderId||"",physicalConfirmedAt:doc.data().physicalConfirmedAt||null}));
  const a3Items=a3.docs.map(doc=>({id:doc.id,shortId:doc.data().shortId||"",productId:doc.data().productId||"",
   productTitle:doc.data().productTitle||"",variant:doc.data().variant||{},status:doc.data().status||"",
+  productCategory:doc.data().productCategory||"",
+  isTshirt:isTshirtPrintProduct(doc.data().productCategory,doc.data().variant?.size),
+  printSize:doc.data().qrConfig?.size||null,
   printFileUrl:doc.data().printFileUrl||"",physicalAppliedAt:doc.data().physicalAppliedAt||null,
   finishedGoodStatus:doc.data().finishedGoodStatus||null,finishedSource:doc.data().finishedSource||null,
-  eligibleForFinish:doc.data().status==="available" && !doc.data().physicalAppliedAt && Boolean(doc.data().printFileUrl)}));
- const readyFinished=a3.docs.filter(doc=>isAvailableFinishedGood(doc.data())).length;
+  eligibleForFinish:isTshirtPrintProduct(doc.data().productCategory,doc.data().variant?.size) && doc.data().status==="available" && !doc.data().physicalAppliedAt && Boolean(doc.data().printFileUrl)}));
+ const readyFinished=a3.docs.filter(doc=>isTshirtPrintProduct(doc.data().productCategory,doc.data().variant?.size)&&isAvailableFinishedGood(doc.data())).length;
  res.json({success:true,enabled:config.data()?.enabled===true,initialized:rows.length===BLANK_COLORS.length*BLANK_SIZES.length,
   rows,production,qrItems,a3Items,summary:{onHand:rows.reduce((n,x)=>n+Number(x.onHand||0),0),
   committed:rows.reduce((n,x)=>n+Number(x.committedPhysical||0),0),
@@ -187,6 +191,7 @@ export const confirmFinishedShirt = asyncHandler(async(req,res)=>{
   const snap=await tx.get(ref);
   if(!snap.exists)throw new ApiError(404,"A3 QR not found");
   const qr=snap.data();
+  if (!isTshirtPrintProduct(qr.productCategory, qr.variant?.size)) throw new ApiError(400,"Accessories do not use shared T-shirt blanks");
   const blankId=keyFromInput(qr.variant||{});
   if(qr.fulfillmentMode!=="preprinted" || qr.status!=="available" ||
     !qr.printFileUrl || qr.physicalAppliedAt || qr.finishedGoodStatus)

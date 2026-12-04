@@ -1,3 +1,4 @@
+import { isTshirtPrintProduct } from "../utils/printProductCategory.js";
 import { getDB } from "../config/db.js";
 import { nowIso } from "../utils/ids.js";
 
@@ -65,6 +66,7 @@ export function buildPaidOrderDtfRequirements(qrDocs) {
   const qrTransfers = [];
   for (const qr of qrDocs) {
     if (!["modular_qr", "made_to_order"].includes(qr.fulfillmentMode)) continue;
+    if (!isTshirtPrintProduct(qr.productCategory, qr.variant?.size)) continue;
     const shirtSize = String(qr.variant?.size || "").toUpperCase();
     if (!DTF_SIZES.includes(shirtSize === "XXL" ? "2XL" : shirtSize)) continue;
     if (!qr.variant?.color) continue;

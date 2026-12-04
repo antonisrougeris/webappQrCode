@@ -1,3 +1,5 @@
+import { resolveQrConfigForColor } from "./product-colors.service.js";
+import { isTshirtPrintProduct, accessoryPrintWidthPx } from "../utils/printProductCategory.js";
 import { getDB } from "../config/db.js";
 import { readGiftProduct, qualifiesForGift, availableGiftVariant, giftOrderItem } from "./free-gift-reward.service.js";
 import {
@@ -415,27 +417,28 @@ console.log("PRODUCT QR CONFIG DURING CHECKOUT:", {
 });
 
 
+const resolvedPrintConfig = resolveQrConfigForColor(product, variant?.color);
 const orderItemQrConfig = product.customQr
   ? {
       textPrint:
-        String(product.qrConfig?.textPrint ?? "").trim(),
+        String(resolvedPrintConfig?.textPrint ?? "").trim(),
 
       textPosition:
-        product.qrConfig?.textPosition === "top"
+        resolvedPrintConfig?.textPosition === "top"
           ? "top"
           : "bottom",
 
       qrColor:
-        product.qrConfig?.qrColor || product.qrConfig?.color || "#000000",
+        resolvedPrintConfig?.qrColor || resolvedPrintConfig?.color || "#000000",
 
       textColor:
-        product.qrConfig?.textColor ||
-        product.qrConfig?.qrColor ||
-        product.qrConfig?.color ||
+        resolvedPrintConfig?.textColor ||
+        resolvedPrintConfig?.qrColor ||
+        resolvedPrintConfig?.color ||
         "#000000",
 
       size:
-        product.qrConfig?.size || 3540,
+        resolvedPrintConfig?.size || 3540,
     }
   : null;
 
@@ -446,10 +449,15 @@ console.log("ORDER ITEM QR CONFIG:", {
 });
 
 
+if (orderItemQrConfig && !isTshirtPrintProduct(product.category, variant?.size)) {
+  try { accessoryPrintWidthPx(orderItemQrConfig); }
+  catch (error) { throw new ApiError(400, error.message); }
+}
 orderItems.push({
   id: item.id || createId("orderitem"),
 
   productId: product.id,
+  productCategory: String(product.category || ""),
   slug: product.slug || product.id,
   title: localizedProduct.title,
 

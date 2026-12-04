@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { createCanvas, loadImage } from "canvas";
+import { isTshirtPrintProduct, accessoryPrintWidthPx } from "./printProductCategory.js";
 import { generateDtfComponentArtwork } from "./generateDtfComponent.js";
 import { makeSkanareWordmark, resolveNeckPrintAsset } from "./printArtworkAssets.js";
 
@@ -186,7 +187,22 @@ export async function generatePrintSheet({
   qrBuffer,
   shirtColor,
   shirtSize,
+  productCategory,
+  printSize,
 }) {
+  // Accessories use the configured full artwork width at 300 DPI.
+  // Never load shirt assets or normalize a Natural / One size variant.
+  if (!isTshirtPrintProduct(productCategory, shirtSize)) {
+    const widthPx = accessoryPrintWidthPx({size: printSize});
+    const image = await loadImage(qrBuffer);
+    const canvas = createCanvas(A3_WIDTH, A3_HEIGHT);
+    const ctx = canvas.getContext("2d");
+    drawImageAtWidth({
+      ctx, image, centerX: A3_WIDTH / 2, y: TOP_MARGIN,
+      widthCm: pxToCm(widthPx), label: "ACCESSORY QR + TEXT",
+    });
+    return canvas.toBuffer("image/png", { resolution: DPI });
+  }
 
   // ----------------------------------------------------------
   // 1. NORMALIZE PRODUCT VARIANT

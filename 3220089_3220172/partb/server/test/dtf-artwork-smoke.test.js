@@ -114,3 +114,34 @@ test("modular DTF uses one size-specific neck, not a detached size transfer",asy
  assert.equal(parts[1].size,"M");
  assert.notEqual(componentKey(componentSpec("neck","white",{size:"M"})),componentKey(componentSpec("neck","white",{size:"L"})));
 });
+
+
+test("accessory A3 respects the configured 2598px width and contains no shirt logo or neck label",async()=>{
+  const qr=createCanvas(100,120);
+  const ctx=qr.getContext("2d");
+  ctx.fillStyle="#000";ctx.fillRect(0,0,100,120);
+  const png=await generatePrintSheet({qrBuffer:qr.toBuffer("image/png"),shirtColor:"Natural",shirtSize:"",productCategory:"accessories",printSize:2598});
+  const image=await loadImage(png);
+  assert.equal(image.width,3508);assert.equal(image.height,4961);
+  const sheet=createCanvas(image.width,image.height);
+  const sc=sheet.getContext("2d");sc.drawImage(image,0,0);
+  const row=sc.getImageData(0,30,3508,1).data;
+  const ink=Array.from({length:3508},(_,x)=>row[x*4+3]>0).filter(Boolean).length;
+  assert.equal(ink,2598);
+  const below=sc.getImageData(0,3200,3508,1761).data;
+  for(let i=3;i<below.length;i+=4)assert.equal(below[i],0,"no neck or logo beneath artwork");
+  // A size named L must not make an accessory a T-shirt.
+  await generatePrintSheet({qrBuffer:qr.toBuffer("image/png"),shirtColor:"Natural",shirtSize:"L",productCategory:"accessories",printSize:2000});
+  await assert.rejects(generatePrintSheet({qrBuffer:qr.toBuffer("image/png"),productCategory:"accessories",printSize:4000}),/fit A3/);
+});
+test("category overrides legacy shirt sizes, and accessory print size is never silently resized",async()=>{
+ const {isTshirtPrintProduct,accessoryPrintWidthPx}=await import("../src/utils/printProductCategory.js");
+ assert.equal(isTshirtPrintProduct("Accessories","L"),false);
+ assert.equal(isTshirtPrintProduct("T-Shirts","L"),true);
+ assert.equal(isTshirtPrintProduct(undefined,"L"),true);
+ assert.equal(isTshirtPrintProduct(undefined,""),false);
+ assert.equal(accessoryPrintWidthPx({size:2598}),2598);
+ assert.throws(()=>accessoryPrintWidthPx({size:0}));
+ const {buildPaidOrderDtfRequirements}=await import("../src/services/dtf-inventory.service.js");
+ assert.equal(buildPaidOrderDtfRequirements([{id:"bag",productCategory:"accessories",fulfillmentMode:"made_to_order",variant:{size:"L",color:"Black"}}]).needed.length,0);
+});

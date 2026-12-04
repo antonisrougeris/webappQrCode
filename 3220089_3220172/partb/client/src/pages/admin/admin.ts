@@ -2674,6 +2674,10 @@ document.querySelectorAll<HTMLElement>("[data-close-stock-modal]").forEach((elem
   element.addEventListener("click", closeStockModal);
 });
 
+document.getElementById("stockCategory")?.addEventListener("change", () => {
+  populateStockProducts();
+  populateStockVariants();
+});
 document.getElementById("stockProductId")?.addEventListener("change", () => {
   populateStockVariants();
 });
@@ -2682,6 +2686,8 @@ document.getElementById("stockColorSelect")?.addEventListener("change", () => po
 document.getElementById("stockSizeSelect")?.addEventListener("change", () => applySelectedStockVariant());
 
 function openStockModal(preselectedProductId = "") {
+  const preselected = currentProducts.find(p => p.id === preselectedProductId);
+  setInputValue("stockCategory", preselected && !isStockTshirt(preselected) ? "accessory" : "tshirt");
   populateStockProducts(preselectedProductId);
   populateStockVariants();
   setInputValue("stockQuantity", 1);
@@ -2696,12 +2702,16 @@ function closeStockModal() {
   stockModal?.setAttribute("aria-hidden", "true");
 }
 
+function isStockTshirt(product: any) {
+  const category = String(product?.category || "").toLowerCase().replace(/[^a-z]/g, "");
+  return ["tshirt", "tshirts", "teeshirt", "teeshirts", "shirt", "shirts"].includes(category);
+}
 function populateStockProducts(preselectedProductId = "") {
   const select = document.getElementById("stockProductId") as HTMLSelectElement | null;
   if (!select) return;
 
   select.innerHTML = currentProducts
-    .filter((product) => product.active !== false)
+    .filter((product) => product.active !== false && product.customQr && isStockTshirt(product) === (inputValue("stockCategory") === "tshirt"))
     .map((product) => `<option value="${escapeHtml(product.id)}">${escapeHtml(product.title || product.id)}</option>`)
     .join("");
 
@@ -2742,7 +2752,16 @@ function applySelectedStockVariant() {
   setInputValue("stockSize", variant?.size || "");
   setInputValue("stockColor", variant?.color || "");
   const submit = document.getElementById("generateStockButton") as HTMLButtonElement | null;
-  if (submit) submit.disabled = !variant?.sku;
+  const info = document.getElementById("stockArtworkInfo");
+  const shirt = isStockTshirt(product);
+  const override = product?.colorOptions?.find((c: any) => String(c.name || "").toLowerCase() === String(variant?.color || "").toLowerCase())?.qrConfig;
+  const printSize = Number(override?.size ?? product?.qrConfig?.size);
+  const validSize = Number.isSafeInteger(printSize) && printSize >= 128 && printSize <= 3508;
+  if (info) info.textContent = !product ? "No active QR products in this category." : shirt
+    ? "A3: QR + slogan, SKANARE logo and size-specific neck label."
+    : validSize ? `A3: QR + slogan only · ${printSize} px (${(printSize / 300 * 2.54).toFixed(2)} cm) at 300 DPI. No logo or neck label.`
+    : "Set a valid product Print size (128–3508 px) before generating accessory artwork.";
+  if (submit) submit.disabled = !variant?.sku || (!shirt && !validSize);
 }
 
 stockForm?.addEventListener("submit", async (event) => {
@@ -2786,10 +2805,11 @@ stockForm?.addEventListener("submit", async (event) => {
     );
 
     await Promise.all([loadProducts(), loadQr().catch(() => undefined)]);
+    await loadSharedInventory();
   } catch (error) {
     setInlineStatus(statusEl, errorMessage(error), "error");
   } finally {
-    if (submitButton) submitButton.disabled = false;
+    applySelectedStockVariant();
   }
 });
 
@@ -3097,15 +3117,18 @@ async function loadSharedInventory() {
    <td>${inventoryBadge(j.status||"",j.status==="completed"?"ok":j.status==="awaiting_blank"?"warn":"normal")}</td>
    <td>${j.status==="awaiting_blank"?`<button data-job="allocate" data-id="${escapeHtml(j.id)}">Assign received blank</button>`:j.status==="to_prepare"?`<button data-job="start" data-id="${escapeHtml(j.id)}">Start production</button>`:j.status==="preparing"?`<button data-job="complete" data-id="${escapeHtml(j.id)}">Complete + QR check</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="6" class="inv-empty">No production jobs yet.</td></tr>';
   const finished=document.getElementById("sharedFinishedBody");
-  if(finished)finished.innerHTML=(data.a3Items||[]).map((q:any)=>`<tr><td>${escapeHtml(q.shortId||q.id)}</td>
+  if(finished)finished.innerHTML=(data.a3Items||[]).filter((q:any)=>q.isTshirt).map((q:any)=>`<tr><td>${escapeHtml(q.shortId||q.id)}</td>
    <td>${escapeHtml(q.productTitle||q.productId||"")}</td><td>${escapeHtml([q.variant?.color,q.variant?.size].filter(Boolean).join(" · "))}</td>
    <td>${inventoryBadge(q.finishedGoodStatus==="available"?"Finished and available":q.status||"",q.finishedGoodStatus==="available"?"ok":"normal")}</td>
    <td>${escapeHtml(q.finishedSource==="consume_blank"?"Tracked blank":q.finishedSource==="existing_finished"?"Previously finished":"—")}</td>
    <td>${q.eligibleForFinish?`<button data-finish-qr="${escapeHtml(q.id)}">Mark physically finished</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="6" class="inv-empty">No A3 artwork found.</td></tr>';
   const qr=document.getElementById("sharedQrList");
   if(qr)qr.innerHTML=(data.qrItems||[]).map((q:any)=>`<div class="inv-transfer"><strong>${escapeHtml(q.shortId||q.id)}</strong><span>${escapeHtml(q.printColor||"")} ink</span>${inventoryBadge(q.status||"",q.status==="available"?"ok":"normal")}</div>`).join("")||'<p class="inv-empty">No QR transfers yet.</p>';
+  const renderA3=(isShirt:boolean)=>(data.a3Items||[]).filter((q:any)=>Boolean(q.isTshirt)===isShirt && q.finishedGoodStatus!=="available").map((q:any)=>`<div class="inv-transfer"><strong>${escapeHtml(q.shortId||q.id)}</strong><span>${escapeHtml(q.productTitle||"")} · ${escapeHtml([q.variant?.color,q.variant?.size||"One size"].filter(Boolean).join(" "))}${!isShirt && q.printSize ? " · "+escapeHtml(String(q.printSize))+" px" : ""}</span>${q.printFileUrl && /^https:\/\//i.test(q.printFileUrl)?`<a href="${escapeHtml(q.printFileUrl)}" target="_blank" rel="noopener noreferrer">Download print</a>`:""}${inventoryBadge(q.status||"")}</div>`).join("")||'<p class="inv-empty">No loose print assets.</p>';
   const a3=document.getElementById("sharedA3List");
-  if(a3)a3.innerHTML=(data.a3Items||[]).filter((q:any)=>q.finishedGoodStatus!=="available").map((q:any)=>`<div class="inv-transfer"><strong>${escapeHtml(q.shortId||q.id)}</strong><span>${escapeHtml(q.productTitle||"")} · ${escapeHtml([q.variant?.color,q.variant?.size].filter(Boolean).join(" "))}</span>${inventoryBadge(q.status||"")}</div>`).join("")||'<p class="inv-empty">No loose A3 print assets.</p>';
+  if(a3)a3.innerHTML=renderA3(true);
+  const accessories=document.getElementById("sharedAccessoryA3List");
+  if(accessories)accessories.innerHTML=renderA3(false);
   showInventoryTab(inventoryTab);
   if(status)status.textContent="";
  }catch(e){setInlineStatus(status,errorMessage(e),"error");}

@@ -49,6 +49,7 @@ import {
 import {
   generatePrintSheet,
 } from "../utils/generatePrintSheet.js";
+import { isTshirtPrintProduct, accessoryPrintWidthPx } from "../utils/printProductCategory.js";
 
 import {
   refreshStorefrontProductHtmlSafe,
@@ -97,11 +98,6 @@ const QR_CODES_COLLECTION =
    HELPERS
    ========================================================= */
 
-function isTshirtPrintSize(size) {
-  return ["S", "M", "L", "XL", "2XL", "XXL"].includes(
-    String(size || "").trim().toUpperCase()
-  );
-}
 
 
 function normalizeProductId(product) {
@@ -2564,6 +2560,11 @@ export const generateAdminQrStock =
         throw new ApiError(400, error.message);
       }
       const printConfig = resolveQrConfigForColor(product, exactVariant.color);
+      const productCategory = String(product.category || "");
+      if (!isTshirtPrintProduct(productCategory, exactVariant.size)) {
+        try { accessoryPrintWidthPx(printConfig); }
+        catch (error) { throw new ApiError(400, error.message); }
+      }
       const inventoryKey = `${productId}::${exactVariant.sku}`;
 
 
@@ -2652,6 +2653,7 @@ export const generateAdminQrStock =
                     color,
                   },
 
+                  productCategory,
                   qrConfig: printConfig,
 
                   userId:
@@ -2714,17 +2716,13 @@ export const generateAdminQrStock =
             size: printConfig.size || 3540,
           });
 
-          // A3 shirt sheets include the Skanare logo and neck label,
-          // so they are only valid for actual T-shirt sizes. Accessories
-          // (shown as "One size" in admin and stored as an empty size)
-          // should keep the generated QR artwork as-is.
-          const printBuffer = isTshirtPrintSize(size)
-            ? await generatePrintSheet({
-                qrBuffer,
-                shirtColor: color || "Black",
-                shirtSize: size,
-              })
-            : qrBuffer;
+          const printBuffer = await generatePrintSheet({
+            qrBuffer,
+            shirtColor: exactVariant.color || "Black",
+            shirtSize: exactVariant.size,
+            productCategory,
+            printSize: printConfig.size,
+          });
 
 
           const uploaded =

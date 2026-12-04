@@ -10,6 +10,7 @@ import { generatePrintQrImage } from "../utils/generatePrintQrImage.js";
 
 
 import { generatePrintSheet } from "../utils/generatePrintSheet.js";
+import { isTshirtPrintProduct } from "../utils/printProductCategory.js";
 import { generateDtfComponentArtwork } from "../utils/generateDtfComponent.js";
 import { createCanvas, loadImage } from "canvas";
 import { normalizeDtfColor } from "./dtf-inventory.service.js";
@@ -87,11 +88,6 @@ async function generateQrOnlyForPaidShirt(qrUrl, garmentColor) {
   return canvas.toBuffer("image/png", { resolution: 300 });
 }
 
-function isTshirtPrintSize(size) {
-  return ["S", "M", "L", "XL", "2XL", "XXL"].includes(
-    String(size || "").trim().toUpperCase()
-  );
-}
 
 function customerName(order) {
   return `${order.customer?.firstName || ""} ${
@@ -360,7 +356,7 @@ export async function sendPaidOrderEmails(order) {
       const qrUrl = `${QR_BASE_URL}/${qr.shortId}`;
 
       const needsQrOnly = qr.fulfillmentMode === "made_to_order" &&
-        isTshirtPrintSize(qr.variant?.size);
+        isTshirtPrintProduct(qr.productCategory, qr.variant?.size);
       let buffer;
       let filename = `qr-${qr.productTitle || qr.shortId}.png`;
 
@@ -375,15 +371,20 @@ export async function sendPaidOrderEmails(order) {
           textColor: qr.qrConfig?.textColor || qr.qrConfig?.qrColor || "#000000",
           text: String(qr.qrConfig?.textPrint ?? "").trim(),
           textPosition: qr.qrConfig?.textPosition || "bottom",
+          size: qr.qrConfig?.size || 3540,
         });
-        buffer = qrBuffer;
-        if (isTshirtPrintSize(qr.variant?.size)) {
-          buffer = await generatePrintSheet({
-            qrBuffer, shirtColor: qr.variant?.color || "Black",
-            shirtSize: qr.variant?.size,
-          });
-          filename = `print-${qr.productTitle || qr.shortId}.png`;
-        }
+        const isShirt = isTshirtPrintProduct(qr.productCategory, qr.variant?.size);
+        // Legacy accessories lacking a usable print size retain their old raw
+        // artwork rather than breaking an already-paid historical order.
+        const printSize = Number(qr.qrConfig?.size);
+        buffer = isShirt || (Number.isSafeInteger(printSize) && printSize >= 128 && printSize <= 3508)
+          ? await generatePrintSheet({
+              qrBuffer, shirtColor: qr.variant?.color || "Black",
+              shirtSize: qr.variant?.size, productCategory: qr.productCategory,
+              printSize,
+            })
+          : qrBuffer;
+        filename = `print-${qr.productTitle || qr.shortId}-${qr.shortId}.png`;
       }
 
       const uploaded =

@@ -22,12 +22,8 @@ import { uploadQrToStorage } from "../src/utils/uploadQrToStorage.js";
 import { generatePrintQrImage } from "../src/utils/generatePrintQrImage.js";
 
 import { generatePrintSheet } from "../src/utils/generatePrintSheet.js";
+import { isTshirtPrintProduct, accessoryPrintWidthPx } from "../src/utils/printProductCategory.js";
 
-function isTshirtPrintSize(size) {
-  return ["S", "M", "L", "XL", "2XL", "XXL"].includes(
-    String(size || "").trim().toUpperCase()
-  );
-}
 
 const PUBLIC_QR_BASE_URL =
   process.env.QR_PUBLIC_BASE_URL ||
@@ -111,6 +107,8 @@ async function main() {
   const sku = String(skuArg).trim();
   const variant = findExactVariant(product, { sku, size: sizeArg, color: colorArg });
   const printConfig = resolveQrConfigForColor(product, variant.color);
+  const productCategory = String(product.category || "");
+  if (!isTshirtPrintProduct(productCategory, variant.size)) accessoryPrintWidthPx(printConfig);
   const inventoryKey = `${productId}::${variant.sku}`;
 
   const created = [];
@@ -191,6 +189,7 @@ async function main() {
                 colorArg || "",
             },
 
+            productCategory,
             qrConfig: printConfig,
 
             userId: null,
@@ -253,19 +252,10 @@ async function main() {
       // GENERATE A3 DTF SHEET
       // =========================
 
-      const printBuffer =
-        isTshirtPrintSize(sizeArg)
-          ? await generatePrintSheet({
-              qrBuffer,
-
-              shirtColor:
-                colorArg ||
-                "Black",
-
-              shirtSize:
-                sizeArg,
-            })
-          : qrBuffer;
+      const printBuffer = await generatePrintSheet({
+        qrBuffer, shirtColor: variant.color || "Black", shirtSize: variant.size,
+        productCategory, printSize: printConfig.size,
+      });
 
       // =========================
       // UPLOAD A3 TO STORAGE

@@ -1,3 +1,4 @@
+import { isTshirtPrintProduct } from "../utils/printProductCategory.js";
 import { BLANK_COLLECTION, JOB_COLLECTION, blankIdFromReservationKey, isSharedReservationKey, planSharedAllocation, isAvailableFinishedGood, isReservedFinishedGood } from "./shared-blank-inventory.service.js";
 import { sendMetaPurchaseForPaidOrder } from "./meta-conversions.service.js";
 import { invalidateStorefrontReadCache } from "./storefront-read-cache.service.js";
@@ -929,6 +930,7 @@ export async function markOrderPaidFromVivaWebhook(payload) {
     });
     const consumedModularPaths = new Set();
     function chooseModularQr(item) {
+      if (!isTshirtPrintProduct(item.productCategory, item.variant?.size)) return null;
       const shirt = String(item.variant?.color || "").trim().toLowerCase();
       const color = ["black","μαύρο","μαυρο"].includes(shirt) ? "white"
         : ["white","λευκό","λευκο","άσπρο","ασπρο"].includes(shirt) ? "black" : null;
@@ -1833,6 +1835,7 @@ export async function markOrderPaidFromVivaWebhook(payload) {
 
             productTitle:
               item.title,
+            ...(item.productCategory ? { productCategory: item.productCategory } : {}),
 
             sku:
               assignment.sku,
@@ -1910,6 +1913,7 @@ export async function markOrderPaidFromVivaWebhook(payload) {
 
           productTitle:
             item.title,
+          productCategory: item.productCategory || "",
 
           sku:
             assignment.sku,
