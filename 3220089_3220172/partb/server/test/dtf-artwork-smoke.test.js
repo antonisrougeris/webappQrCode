@@ -145,3 +145,66 @@ test("category overrides legacy shirt sizes, and accessory print size is never s
  const {buildPaidOrderDtfRequirements}=await import("../src/services/dtf-inventory.service.js");
  assert.equal(buildPaidOrderDtfRequirements([{id:"bag",productCategory:"accessories",fulfillmentMode:"made_to_order",variant:{size:"L",color:"Black"}}]).needed.length,0);
 });
+
+
+// Inspect the rendered PNG, not just the input flag. A single text row
+// has one continuous band of ink for these uppercase slogans.
+test("accessory slogans fit on one centered line without changing the QR dimensions", async () => {
+  const { generatePrintQrImage } = await import("../src/utils/generatePrintQrImage.js");
+  const url = "https://go.skanare.com/TEST-QR";
+  const size = 1200;
+  const padding = Math.round(size * 0.01);
+  const gap = Math.round(size * 0.02);
+  const base = await loadImage(await generatePrintQrImage(url, { size, textPrint: "" }));
+  for (const phrase of ["SCAN TO DISCOVER", "WANNA RIDE WITH ME", "SCAN TO DISCOVER SOMETHING NEW"]) {
+    for (const textPosition of ["top", "bottom"]) {
+      const image = await loadImage(await generatePrintQrImage(url, {
+        size, textPrint: phrase, textPosition, singleLineText: true,
+      }));
+      assert.equal(image.width, base.width, "QR width must be unchanged");
+      const blockHeight = image.height - base.height - gap;
+      assert.ok(blockHeight > 0 && blockHeight <= Math.round(size * 0.1 * 1.15));
+      const y = textPosition === "top" ? padding : base.height - padding + gap;
+      const canvas = createCanvas(image.width, image.height);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, y, image.width, blockHeight).data;
+      let bands = 0, previous = false, left = image.width, right = -1;
+      for (let row = 0; row < blockHeight; row++) {
+        let hasInk = false;
+        for (let x = 0; x < image.width; x++) {
+          if (pixels[(row * image.width + x) * 4 + 3] > 0) {
+            hasInk = true; left = Math.min(left, x); right = Math.max(right, x);
+          }
+        }
+        if (hasInk && !previous) bands++;
+        previous = hasInk;
+      }
+      assert.equal(bands, 1, "slogan must render as exactly one line of ink");
+      assert.ok(right > left && left >= padding && right < image.width - padding);
+      assert.ok(Math.abs((left + right) / 2 - image.width / 2) <= size * 0.03);
+      const qrY = textPosition === "top" ? blockHeight + gap : 0;
+      const reference = createCanvas(base.width, base.height);
+      const refCtx = reference.getContext("2d");
+      refCtx.drawImage(base, 0, 0);
+      // Compare just the QR square, excluding the slogan at either end.
+      const side = base.width - 2 * padding;
+      assert.deepEqual(ctx.getImageData(padding, qrY + padding, side, side).data,
+        refCtx.getImageData(padding, padding, side, side).data);
+    }
+  }
+  const shirt = await loadImage(await generatePrintQrImage(url, { size, textPrint: "SCAN TO DISCOVER" }));
+  assert.equal(shirt.height - base.height - gap, 2 * Math.round(size * 0.1 * 1.15));
+});
+
+test("real accessory single-line artwork fits the configured 2598px A3 print", async () => {
+  const { generatePrintQrImage } = await import("../src/utils/generatePrintQrImage.js");
+  const qrBuffer = await generatePrintQrImage("https://go.skanare.com/TEST-QR", {
+    size: 2598, textPrint: "SCAN TO DISCOVER", singleLineText: true,
+  });
+  const image = await loadImage(await generatePrintSheet({
+    qrBuffer, productCategory: "accessories", shirtColor: "Natural", shirtSize: "One size", printSize: 2598,
+  }));
+  assert.equal(image.width, 3508);
+  assert.equal(image.height, 4961);
+});

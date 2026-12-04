@@ -372,6 +372,7 @@ export async function sendPaidOrderEmails(order) {
           text: String(qr.qrConfig?.textPrint ?? "").trim(),
           textPosition: qr.qrConfig?.textPosition || "bottom",
           size: qr.qrConfig?.size || 3540,
+          singleLineText: !isTshirtPrintProduct(qr.productCategory, qr.variant?.size),
         });
         const isShirt = isTshirtPrintProduct(qr.productCategory, qr.variant?.size);
         // Legacy accessories lacking a usable print size retain their old raw

@@ -2714,6 +2714,7 @@ export const generateAdminQrStock =
             textPrint: printConfig.textPrint ?? "",
             textPosition: printConfig.textPosition || "bottom",
             size: printConfig.size || 3540,
+            singleLineText: !isTshirtPrintProduct(productCategory, exactVariant.size),
           });
 
           const printBuffer = await generatePrintSheet({

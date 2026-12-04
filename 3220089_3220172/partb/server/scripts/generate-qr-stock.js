@@ -246,6 +246,7 @@ async function main() {
         textPrint: printConfig.textPrint ?? "",
         textPosition: printConfig.textPosition || "bottom",
         size: printConfig.size || 3540,
+        singleLineText: !isTshirtPrintProduct(productCategory, variant.size),
       });
 
       // =========================

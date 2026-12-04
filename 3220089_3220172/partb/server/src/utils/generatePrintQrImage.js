@@ -44,9 +44,8 @@ export async function generatePrintQrImage(url, config = {}) {
     const qrW = qrCanvas.width;
     const qrH = qrCanvas.height;
 
-    const fontSize = Math.round(width * 0.1);
+    let fontSize = Math.round(width * 0.1);
     const padding = Math.round(width * 0.01);
-    const lineHeight = Math.round(fontSize * 1.15);
     const maxTextWidth = qrW;
 
     const hasText = text.length > 0;
@@ -60,8 +59,34 @@ export async function generatePrintQrImage(url, config = {}) {
       "SCAN TO DISCOVER": ["SCAN TO", "DISCOVER"],
       "WANNA RIDE WITH ME": ["WANNA RIDE", "WITH ME"],
     };
-    const lines = !hasText ? [] : (fixedLines[normalizedText] ||
+    // Only accessory callers opt in. Keep the existing shirt typography and
+    // modular DTF artwork exactly as before.
+    const singleLine = config.singleLineText === true;
+    const slogan = singleLine ? text.toUpperCase().replace(/\s+/g, " ").trim() : normalizedText;
+    const lines = !hasText ? [] : singleLine ? [slogan] : (fixedLines[normalizedText] ||
       wrapText(measureCtx, normalizedText, maxTextWidth));
+    if (hasText && singleLine) {
+      // Fit the whole slogan at its largest allowed font size, with a small
+      // horizontal breathing margin. Do not shrink or stretch the QR itself.
+      const limit = maxTextWidth * 0.98;
+      let low = 1;
+      let high = fontSize;
+      let best = 0;
+      while (low <= high) {
+        const candidate = Math.floor((low + high) / 2);
+        measureCtx.font = `bold ${candidate}px "PrintFont"`;
+        if (measureCtx.measureText(slogan).width <= limit) {
+          best = candidate;
+          low = candidate + 1;
+        } else {
+          high = candidate - 1;
+        }
+      }
+      if (!best) throw new Error("QR slogan exceeds printable width");
+      fontSize = best;
+      measureCtx.font = `bold ${fontSize}px "PrintFont"`;
+    }
+    const lineHeight = Math.round(fontSize * 1.15);
     if (lines.some(line => measureCtx.measureText(line).width > maxTextWidth)) {
       throw new Error("QR slogan exceeds printable width");
     }
