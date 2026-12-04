@@ -1,0 +1,52 @@
+name: Resolve patched npm lockfiles
+on:
+  push:
+    branches:
+      - security/npm-refresh-20261204
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [client, server]
+    defaults:
+      run:
+        working-directory: 3220089_3220172/partb/${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve compatible security updates
+        run: |
+          cp package-lock.json /tmp/old-lock.json
+          npm view websocket-driver@0.8.3 version
+          npm update websocket-driver --package-lock-only --ignore-scripts --no-audit
+          npm audit fix --package-lock-only --ignore-scripts || true
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const old=JSON.parse(fs.readFileSync('/tmp/old-lock.json','utf8'));
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          assert.deepEqual(old.packages[''].dependencies,lock.packages[''].dependencies);
+          assert.deepEqual(old.packages[''].devDependencies,lock.packages[''].devDependencies);
+          for(const [k,v] of Object.entries(lock.packages)) {
+            if(k.endsWith('/websocket-driver')) assert.ok(/^0\.8\.[3-9]$/.test(v.version),v.version);
+            if(JSON.stringify(old.packages[k])!==JSON.stringify(v)) console.log('LOCK_ENTRY '+JSON.stringify([k,v]));
+          }
+          for(const k of Object.keys(old.packages)) if(!(k in lock.packages)) console.log('LOCK_REMOVE '+JSON.stringify(k));
+          JS
+      - name: Verify install
+        run: npm ci --ignore-scripts --no-audit
+      - name: Verify critical audit
+        run: |
+          if [ "${{ matrix.project }}" = "server" ]; then
+            npm audit --omit=dev --audit-level=critical
+          else
+            npm audit --audit-level=critical
+          fi
