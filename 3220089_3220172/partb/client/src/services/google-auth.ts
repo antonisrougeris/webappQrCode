@@ -1,6 +1,9 @@
 import {
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  type UserCredential,
   signOut,
   setPersistence,
   browserLocalPersistence,
@@ -10,6 +13,84 @@ import { firebaseAuth } from "./firebase";
 import { getMe, login, type AuthUser } from "./api";
 
 let googleAuthPromise: Promise<AuthUser> | null = null;
+const REDIRECT_KEY = "skanare-google-redirect-v1";
+const REDIRECT_MAX_AGE = 15 * 60 * 1000;
+const tr = (en: string, el: string) => document.documentElement.lang === "el" ? el : en;
+
+// Redirect must only be enabled when the Firebase helper is served from the
+// storefront origin. Otherwise Safari's storage partitioning loses the result.
+export function sameOriginGoogleAuth(): boolean {
+  return location.protocol === "https:" &&
+    firebaseAuth.app.options.authDomain === location.hostname;
+}
+
+export function prefersGoogleRedirect(): boolean {
+  const ua = navigator.userAgent;
+  const appleMobile = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const safari = /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\/|Android/i.test(ua);
+  return appleMobile || safari;
+}
+
+function clearGoogleRedirect(): void {
+  try { sessionStorage.removeItem(REDIRECT_KEY); } catch { /* storage unavailable */ }
+}
+
+export function hasPendingGoogleRedirect(): boolean {
+  try {
+    const marker = JSON.parse(sessionStorage.getItem(REDIRECT_KEY) || "null");
+    if (marker && marker.path === location.pathname &&
+        Number.isFinite(marker.startedAt) && Date.now() >= marker.startedAt &&
+        Date.now() - marker.startedAt <= REDIRECT_MAX_AGE) return true;
+    if (marker && Date.now() - marker.startedAt > REDIRECT_MAX_AGE) clearGoogleRedirect();
+  } catch { /* no redirect state */ }
+  return false;
+}
+
+async function startGoogleRedirect(provider: GoogleAuthProvider): Promise<never> {
+  if (!sameOriginGoogleAuth()) throw new Error("Google redirect is not configured.");
+  await setPersistence(firebaseAuth, browserLocalPersistence);
+  // Only a local, non-secret marker. Firebase owns the OAuth state, credential
+  // exchange and validation. Never put tokens or an arbitrary return URL here.
+  sessionStorage.setItem(REDIRECT_KEY, JSON.stringify({
+    path: location.pathname, startedAt: Date.now(),
+  }));
+  try {
+    await signInWithRedirect(firebaseAuth, provider);
+    throw new Error("Google sign-in did not navigate.");
+  } catch (error) {
+    clearGoogleRedirect();
+    throw error;
+  }
+}
+
+// A restored back/forward-cache page can otherwise keep its disabled buttons
+// and unresolved redirect promise. Reload to consume Firebase's result once.
+export function recoverGooglePageOnBack(): void {
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && hasPendingGoogleRedirect()) location.reload();
+  });
+}
+
+// Never race a still-active OAuth request or start a second one. Give the
+// user a clean way to reload the auth page if a browser leaves it waiting.
+export function watchGoogleSignIn(status: HTMLElement | null): () => void {
+  let retry: HTMLButtonElement | undefined;
+  const timer = window.setTimeout(() => {
+    if (!status || !status.isConnected) return;
+    status.textContent = tr(
+      "Google sign-in is taking longer than expected.",
+      "Η σύνδεση μέσω Google καθυστερεί περισσότερο από το αναμενόμενο."
+    );
+    retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "auth-google";
+    retry.textContent = tr("Try again or sign in with email", "Δοκίμασε ξανά ή συνδέσου με email");
+    retry.addEventListener("click", () => location.reload(), { once: true });
+    status.insertAdjacentElement("afterend", retry);
+  }, 25000);
+  return () => { window.clearTimeout(timer); retry?.remove(); };
+}
 
 function splitDisplayName(displayName: string | null | undefined) {
   const parts = String(displayName || "")
@@ -27,20 +108,23 @@ function googleAuthErrorMessage(error: unknown): string {
   const code = String((error as any)?.code || "");
 
   if (code === "auth/popup-closed-by-user") {
-    return "Google sign-in was cancelled.";
+    return tr("Google sign-in was cancelled.", "Η σύνδεση μέσω Google ακυρώθηκε.");
   }
 
   if (code === "auth/popup-blocked") {
-    return "Your browser blocked the Google sign-in window. Allow pop-ups for Skanare and try again.";
+    return tr("Google sign-in could not open. Try again or sign in with email.", "Δεν άνοιξε η σύνδεση μέσω Google. Δοκίμασε ξανά ή συνδέσου με email.");
   }
 
   if (code === "auth/cancelled-popup-request") {
-    return "Another Google sign-in is already in progress.";
+    return tr("Another Google sign-in is already in progress.", "Μια σύνδεση μέσω Google βρίσκεται ήδη σε εξέλιξη.");
   }
 
+  if (code.startsWith("auth/")) {
+    return tr("Google sign-in could not be completed. Try again or sign in with email.", "Δεν ολοκληρώθηκε η σύνδεση μέσω Google. Δοκίμασε ξανά ή συνδέσου με email.");
+  }
   return error instanceof Error
     ? error.message
-    : "Google sign-in failed";
+    : tr("Google sign-in failed.", "Η σύνδεση μέσω Google απέτυχε.");
 }
 
 function isTransientBackendError(error: unknown): boolean {
@@ -101,13 +185,29 @@ async function runGoogleAuth(): Promise<AuthUser> {
     prompt: "select_account",
   });
 
-  // Firebase must preserve the session when navigating between full-page routes.
-  await setPersistence(firebaseAuth, browserLocalPersistence);
+  if (sameOriginGoogleAuth() && prefersGoogleRedirect()) {
+    return startGoogleRedirect(provider);
+  }
 
-  const result = await signInWithPopup(
-    firebaseAuth,
-    provider
-  );
+  // Start the popup directly in the click's call stack. Do not await storage,
+  // network or API calls first: Safari may revoke transient user activation.
+  let result: UserCredential;
+  try {
+    result = await signInWithPopup(firebaseAuth, provider);
+  } catch (error) {
+    if (sameOriginGoogleAuth() && (error as {code?: string})?.code === "auth/popup-blocked") {
+      return startGoogleRedirect(provider);
+    }
+    throw error;
+  }
+  return finishGoogleAuth(result);
+}
+
+async function finishGoogleAuth(result: UserCredential): Promise<AuthUser> {
+  // Firebase getAuth defaults to persistent browser storage. Normalize to the
+  // existing SKANARE local persistence after the popup has completed.
+  try { await setPersistence(firebaseAuth, browserLocalPersistence); }
+  catch (error) { console.warn("Google sign-in persistence update failed", error); }
 
   const email = String(result.user.email || "").trim();
 
@@ -163,6 +263,23 @@ async function runGoogleAuth(): Promise<AuthUser> {
       "Google sign-in succeeded, but your account details could not be loaded. " +
       "You are still signed in. Please retry in a moment."
     );
+  }
+}
+
+export async function resumeGoogleSignIn(): Promise<AuthUser | null> {
+  if (!hasPendingGoogleRedirect()) return null;
+  try {
+    const result = await getRedirectResult(firebaseAuth);
+    if (!result) {
+      // Do not mistake an older signed-in account for a completed OAuth flow.
+      throw new Error(tr(
+        "Google sign-in did not complete. Try again or sign in with email.",
+        "Η σύνδεση μέσω Google δεν ολοκληρώθηκε. Δοκίμασε ξανά ή συνδέσου με email."
+      ));
+    }
+    return await finishGoogleAuth(result);
+  } finally {
+    clearGoogleRedirect();
   }
 }
 
