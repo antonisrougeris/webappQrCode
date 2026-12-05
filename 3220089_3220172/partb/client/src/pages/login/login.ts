@@ -16,6 +16,10 @@ import { login } from "../../services/api";
 import {
   googleAuthErrorMessage,
   signInWithGoogleAccount,
+  hasPendingGoogleRedirect,
+  resumeGoogleSignIn,
+  recoverGooglePageOnBack,
+  watchGoogleSignIn,
 } from "../../services/google-auth";
 
 
@@ -277,6 +281,7 @@ googleBtn?.addEventListener("click", async (event) => {
     input.blur();
   });
 
+  const stopWatching = watchGoogleSignIn(statusEl);
   try {
     if (statusEl) statusEl.textContent = "Signing in with Google...";
 
@@ -292,6 +297,25 @@ googleBtn?.addEventListener("click", async (event) => {
       statusEl.textContent = googleAuthErrorMessage(err);
     }
   } finally {
+    stopWatching();
     setAuthInProgress(false);
   }
 });
+
+recoverGooglePageOnBack();
+if (hasPendingGoogleRedirect()) {
+  setAuthInProgress(true);
+  if (statusEl) statusEl.textContent = locale === "el" ? "Ολοκλήρωση σύνδεσης μέσω Google..." : "Completing Google sign-in...";
+  const stopWatching = watchGoogleSignIn(statusEl);
+  void resumeGoogleSignIn().then(user => {
+    if (!user) return;
+    if (statusEl) statusEl.textContent = "Login successful! Redirecting...";
+    goToRedirect();
+  }).catch(error => {
+    console.error("Google redirect login error:", error);
+    if (statusEl) statusEl.textContent = googleAuthErrorMessage(error);
+  }).finally(() => {
+    stopWatching();
+    setAuthInProgress(false);
+  });
+}

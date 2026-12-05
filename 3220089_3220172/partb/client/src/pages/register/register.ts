@@ -15,6 +15,10 @@ import { register, sendVerificationCode } from "../../services/api";
 import {
   googleAuthErrorMessage,
   signInWithGoogleAccount,
+  hasPendingGoogleRedirect,
+  resumeGoogleSignIn,
+  recoverGooglePageOnBack,
+  watchGoogleSignIn,
 } from "../../services/google-auth";
 import { normalizeSameOriginPath } from "../../utils/redirect";
 
@@ -31,6 +35,13 @@ document.addEventListener("DOMContentLoaded", () => {
 const form = document.getElementById("registerForm") as HTMLFormElement | null;
 const statusEl = document.getElementById("status");
 const googleBtn = document.querySelector<HTMLButtonElement>(".auth-google");
+const emailSubmitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+let authInProgress = false;
+function setAuthInProgress(value: boolean): void {
+  authInProgress = value;
+  if (googleBtn) googleBtn.disabled = value;
+  if (emailSubmitBtn) emailSubmitBtn.disabled = value;
+}
 const loginLink = document.getElementById(
   "loginLink"
 ) as HTMLAnchorElement | null;
@@ -102,6 +113,8 @@ function applyPrefill(): void {
 
 form?.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (authInProgress) return;
+  setAuthInProgress(true);
 
   if (statusEl) statusEl.textContent = "";
 
@@ -150,22 +163,25 @@ try {
   if (statusEl) {
     statusEl.textContent = err.message || "Registration failed";
   }
-}}
+} finally {
+  setAuthInProgress(false);
+}
+});
 
-);
+
 
 googleBtn?.addEventListener("click", async (event) => {
   event.preventDefault();
   event.stopPropagation();
 
-  if (googleBtn.disabled) return;
-
-  googleBtn.disabled = true;
+  if (authInProgress) return;
+  setAuthInProgress(true);
 
   form?.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
     input.blur();
   });
 
+  const stopWatching = watchGoogleSignIn(statusEl);
   try {
     if (statusEl) statusEl.textContent = "Signing up with Google...";
 
@@ -186,6 +202,25 @@ googleBtn?.addEventListener("click", async (event) => {
       statusEl.textContent = googleAuthErrorMessage(err);
     }
   } finally {
-    googleBtn.disabled = false;
+    stopWatching();
+    setAuthInProgress(false);
   }
 });
+
+recoverGooglePageOnBack();
+if (hasPendingGoogleRedirect()) {
+  setAuthInProgress(true);
+  if (statusEl) statusEl.textContent = locale === "el" ? "Ολοκλήρωση σύνδεσης μέσω Google..." : "Completing Google sign-in...";
+  const stopWatching = watchGoogleSignIn(statusEl);
+  void resumeGoogleSignIn().then(user => {
+    if (!user) return;
+    if (statusEl) statusEl.textContent = "Registration successful! Redirecting...";
+    goToRedirect();
+  }).catch(error => {
+    console.error("Google redirect registration error:", error);
+    if (statusEl) statusEl.textContent = googleAuthErrorMessage(error);
+  }).finally(() => {
+    stopWatching();
+    setAuthInProgress(false);
+  });
+}

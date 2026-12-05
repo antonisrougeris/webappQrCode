@@ -85,7 +85,11 @@ function registration(): Promise<ServiceWorkerRegistration> {
     registrationPromise = (async () => {
       const c = app().options;
       const query = new URLSearchParams({
-        apiKey: c.apiKey || "", authDomain: c.authDomain || "", projectId: c.projectId || "",
+        apiKey: c.apiKey || "",
+        // FCM does not use the OAuth handler. Preserve the existing worker
+        // script URL and subscription when storefront authDomain changes.
+        authDomain: c.projectId ? c.projectId + ".firebaseapp.com" : c.authDomain || "",
+        projectId: c.projectId || "",
         messagingSenderId: c.messagingSenderId || "", appId: c.appId || "", v: "3",
       });
       const url = new URL("/customer-messaging-sw.js?" + query, location.origin).href;

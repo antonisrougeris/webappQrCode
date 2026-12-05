@@ -6,7 +6,8 @@ function workerUrl() {
   const config = getApp().options;
   const query = new URLSearchParams({
     apiKey: String(config.apiKey || ""),
-    authDomain: String(config.authDomain || ""),
+    // Keep the admin FCM worker independent from the OAuth branding change.
+    authDomain: config.projectId ? config.projectId + ".firebaseapp.com" : String(config.authDomain || ""),
     projectId: String(config.projectId || ""),
     messagingSenderId: String(config.messagingSenderId || ""),
     appId: String(config.appId || ""),
