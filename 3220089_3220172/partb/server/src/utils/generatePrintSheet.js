@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { createCanvas, loadImage } from "canvas";
 import { isTshirtPrintProduct, accessoryPrintWidthPx } from "./printProductCategory.js";
-import { generateDtfComponentArtwork } from "./generateDtfComponent.js";
+import { generateDtfComponentArtwork, normalizeNeckDtfAlpha } from "./generateDtfComponent.js";
 import { makeSkanareWordmark, resolveNeckPrintAsset } from "./printArtworkAssets.js";
 
 // ============================================================
@@ -302,14 +302,20 @@ export async function generatePrintSheet({
     widthCm: LOGO_WIDTH_CM,
     label: "LOGO",
   });
-  const neckDimensions = drawImageAtWidth({
-    ctx,
-    image: neckLabelImage,
-    centerX: rowStartX + logoWidthPx + LOGO_TO_NECK_GAP + neckWidthPx / 2,
-    y: currentY,
-    widthCm: NECK_LABEL_WIDTH_CM,
-    label: "NECK LABEL",
-  });
+  // Rasterize the neck at its final physical size, then normalize alpha.
+  // Place on whole pixel coordinates without another interpolating draw.
+  const neckPixelWidth = Math.round(neckWidthPx);
+  const neckPixelHeight = Math.ceil(neckPixelWidth * neckLabelImage.height / neckLabelImage.width);
+  const neckCanvas = createCanvas(neckPixelWidth, neckPixelHeight);
+  neckCanvas.getContext("2d").drawImage(neckLabelImage, 0, 0, neckPixelWidth, neckPixelHeight);
+  normalizeNeckDtfAlpha(neckCanvas, printColor);
+  const neckX = Math.round(rowStartX + logoWidthPx + LOGO_TO_NECK_GAP);
+  const neckY = Math.round(currentY);
+  if (neckX < 0 || neckX + neckPixelWidth > A3_WIDTH || neckY + neckPixelHeight > A3_HEIGHT) {
+    throw new Error("Neck label exceeds A3 print bounds");
+  }
+  ctx.drawImage(neckCanvas, neckX, neckY);
+  const neckDimensions = { width: neckPixelWidth, height: neckPixelHeight };
   currentY += Math.max(logoDimensions.height, neckDimensions.height);
 
   // ==========================================================

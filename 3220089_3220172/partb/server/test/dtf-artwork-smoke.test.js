@@ -208,3 +208,52 @@ test("real accessory single-line artwork fits the configured 2598px A3 print", a
   assert.equal(image.width, 3508);
   assert.equal(image.height, 4961);
 });
+
+function assertSolidNeckPixels(ctx, x, y, width, height, ink) {
+  const { data } = ctx.getImageData(x, y, width, height);
+  let solid = 0, transparent = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3];
+    assert.ok(alpha === 0 || alpha === 255, "neck ink must never be semi-transparent");
+    if (alpha === 0) { transparent++; continue; }
+    assert.ok(data[i] === ink && data[i + 1] === ink && data[i + 2] === ink,
+      "neck ink must be pure monochrome");
+    solid++;
+  }
+  assert.ok(solid > 1000 && transparent > 1000, "both visible artwork and transparent background must remain");
+}
+
+test("all standalone neck variants use binary alpha and retain 6cm print width", async () => {
+  for (const color of ["black", "white"]) {
+    for (const size of ["S", "M", "L", "XL", "2XL"]) {
+      const bytes = await generateDtfComponentArtwork({ type: "neck", color, size });
+      const image = await loadImage(bytes);
+      assert.equal(image.width, Math.round(6 / 2.54 * 300));
+      const c = createCanvas(image.width, image.height);
+      const ctx = c.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      assertSolidNeckPixels(ctx, 0, 0, image.width, image.height, color === "white" ? 255 : 0);
+    }
+  }
+});
+
+test("A3 neck placement does not reintroduce semi-transparent pixels", async () => {
+  const qr = createCanvas(64, 64);
+  qr.getContext("2d").fillRect(6, 6, 52, 52);
+  for (const shirtColor of ["Black", "White"]) {
+    for (const shirtSize of ["S", "M", "L", "XL", "2XL"]) {
+      const color = shirtColor === "Black" ? "white" : "black";
+      const sheet = await loadImage(await generatePrintSheet({
+        qrBuffer: qr.toBuffer("image/png"), shirtColor, shirtSize,
+      }));
+      const neck = await loadImage(await generateDtfComponentArtwork({ type: "neck", color, size: shirtSize }));
+      const c = createCanvas(sheet.width, sheet.height);
+      const ctx = c.getContext("2d");
+      ctx.drawImage(sheet, 0, 0);
+      const logoW = 7 / 2.54 * 300, neckW = 6 / 2.54 * 300;
+      const x = Math.round((3508 - logoW - 35 - neckW) / 2 + logoW + 35);
+      const y = Math.round(40 + (shirtSize === "S" ? 27.5 : 28) / 2.54 * 300);
+      assertSolidNeckPixels(ctx, x, y, neck.width, neck.height, color === "white" ? 255 : 0);
+    }
+  }
+});

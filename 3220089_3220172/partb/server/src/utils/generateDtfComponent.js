@@ -13,6 +13,28 @@ const NECK_WIDTH_CM = 6;
 const cmToPx = (cm) => Math.round((cm / 2.54) * DPI);
 const output = (canvas) => canvas.toBuffer("image/png", { resolution: DPI });
 
+// DTF neck artwork is a single solid ink, not a translucent image. Apply the
+// coverage threshold AFTER the final resize/composition so interpolation cannot
+// reintroduce partial alpha. Half coverage preserves the intended stroke area
+// much better than promoting every nonzero fringe pixel to solid ink.
+export function normalizeNeckDtfAlpha(canvas, color) {
+  if (color !== "white" && color !== "black") throw new Error("Invalid neck print ink");
+  const ctx = canvas.getContext("2d");
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const pixels = image.data;
+  const ink = color === "white" ? 255 : 0;
+  let visible = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const solid = pixels[i + 3] >= 128;
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = solid ? ink : 0;
+    pixels[i + 3] = solid ? 255 : 0;
+    if (solid) visible++;
+  }
+  if (!visible) throw new Error("Neck label has no solid printable ink");
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
 registerFont(
   fileURLToPath(new URL("../../fonts/DejaVuSans-Bold.ttf", import.meta.url)),
   { family: "DTFSizeFont" }
@@ -152,7 +174,7 @@ export async function generateDtfComponentArtwork(spec) {
       const targetHeight = Math.ceil((targetWidth * image.height) / image.width);
       const canvas = createCanvas(targetWidth, targetHeight);
       canvas.getContext("2d").drawImage(image, 0, 0, targetWidth, targetHeight);
-      return output(canvas);
+      return output(normalizeNeckDtfAlpha(canvas, safe.color));
     }
     const label = await loadImage(await fs.readFile(resolveNeckPrintAsset(safe.color, "l")));
     const faceHeight = Math.round(label.height * 0.73);
@@ -164,7 +186,7 @@ export async function generateDtfComponentArtwork(spec) {
     const context = canvas.getContext("2d");
     context.drawImage(label, 0, 0, label.width, faceHeight, 0, 0, targetWidth, targetFaceHeight);
     context.drawImage(sizeImage, Math.round((targetWidth-sizeImage.width)/2), targetFaceHeight+margin);
-    return output(canvas);
+    return output(normalizeNeckDtfAlpha(canvas, safe.color));
   }
 
   if (safe.type === "size") return generateSizeArtwork(safe);
